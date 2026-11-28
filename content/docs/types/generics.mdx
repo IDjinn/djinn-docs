@@ -43,6 +43,53 @@ i32 main() {
 
 Generics are monomorphized at compile time. Each unique instantiation (e.g., `Box<i32>`, `Box<i64>`) generates a separate struct and method set. There is no runtime cost.
 
+## Type Arguments
+
+Type arguments of a call or a literal are inferred from `T`, `T*`, `Box<T>`, `T?` (given a `T` or a `T?`) and `T[N]`
+(the element and the length). `null` infers nothing. Each parameter is declared once (`E3003`), a call gives at most one
+explicit argument per parameter (`E3004`), and a member of a generic type cannot be `void` (`E3048`) or hold its own type
+by value (`E4003`).
+
+An `impl` of a generic type names its parameters, distinct names and not types: an `impl` for one set of arguments is not
+supported (`E3006`).
+
+```djinn
+struct Box<T> {
+    T value;
+}
+
+impl Box<T> {
+    public T get() {
+        return this.value;
+    }
+}
+```
+
+### Overflow modes
+
+An [overflow suffix](/docs/types/numbers#overflow-modes) on a type argument is part of the instance: `Box<i32s>`,
+`Box<i32w>` and `Box<i32>` are different types, and the fields and methods of each compute the way its argument says.
+This holds for every generic type, `arr<u32w>`, `optional<i32s>` and `task<i32s>` included, so assigning one instance to
+another is an error (`E3054`).
+
+```djinn
+struct Total<T> {
+    T sum;
+
+    public T add(T value) {
+        return this.sum + value;
+    }
+}
+
+i32 main() {
+    Total<i32s> total = { .sum = 2147483000 };
+    return total.add(10000) == 2147483647 ? 0 : 1;   // saturates
+}
+```
+
+The mode is inferred from the arguments of a generic function, also through `Box<T>` and `T?` parameters. It belongs to
+declarations written as the parameter itself (`T value`): an element read through `[]` or `*` takes none.
+
 ## Generic Enums
 
 Enums also support generics:
@@ -207,6 +254,8 @@ i32 touch<T>(T value) where T : Named {
     return value.size;       // E3074: no type implementing Named has 'size'
 }
 ```
+
+A `where` bound must name an interface (`E3007`), also in a generic that nothing uses.
 
 A type implements a bound when it declares the interface or has a member of every name the interface requires. If one such type has the member, the body is accepted and each instance is checked with its own argument.
 

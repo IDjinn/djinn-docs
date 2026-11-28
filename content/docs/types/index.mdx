@@ -213,6 +213,16 @@ i32 main() {
 - A narrowing or lossy conversion, a pointer given for a number, a number given for a pointer, a pointer of another type and a value of an unrelated type are error `E3054`.
 - A nullable pointer takes a pointer of the same element type, nullable or not, or `null`.
 
+## Unions, inline arrays and array literals
+
+A union with payloads (`optional<T>`, `result<T, E>`) and an inline array `T[N]` convert implicitly only to their own
+type, so reading one as something else is error `E3054`. `T?` also takes a `T`, and a literal written there is typed as
+`T`. Copy an inline array element by element, and read a union with `switch`, `is`, `??` or `try`.
+
+Every element of an array literal converts to the element type. When the type is inferred, numbers widen to the widest
+element of the same kind and signedness (`[1, big]` with an `i64` is an `arr<i64>`), and unrelated types make an
+`arr<object>`.
+
 ## Unsafe pointer operations
 
 Indexing a pointer (`p[i]`, read or write) is an unsafe operation: it needs an `unsafe` block or an `unsafe` function, otherwise error `E3052`. The compiler cannot check the bounds of a raw address, so it does not do it for you. Use `str`, `arr<T>` or `array<T>` for sequences in safe code.
