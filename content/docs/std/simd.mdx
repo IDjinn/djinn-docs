@@ -1,0 +1,49 @@
+---
+title: SIMD
+---
+
+## Overview
+
+`std::simd` provides `vector<T, N>` (N lanes of an integer or float type, 1 to 64 of them), `mask<N>`, the shape-changing
+operations of `Vectors` and `Cpu`, which reports what the processor supports. A vector is a plain value, and every
+operation works lane by lane. Native targets and `--target wasm` generate vector instructions; the JavaScript target has
+no `std::simd`.
+
+```djinn
+import std::simd;
+
+i32 main() {
+    vector<i32, 3> a = vector<i32, 3>.of([1, 2, 3]);
+    vector<i32, 3> b = a + vector<i32, 3>.splat(10);
+    return b.reduce_add();
+}
+```
+
+## Target CPUs
+
+Without `--cpu`, code uses the baseline of the target: SSE2 on x86-64, NEON on AArch64, no SIMD on WebAssembly
+(`--features +simd128` turns it on). `--cpu <name>` gives the code the features that CPU has, on x86 and AArch64, and
+`--features` adds or removes single ones.
+
+A function marked `[Target("avx2")]` or `[Target("sve2")]` is compiled with more features than the rest of the program.
+Calling it needs `unsafe`, unless the caller already has those features through `--cpu`, `--features` or its own
+`[Target]`:
+
+```djinn
+[Target("sve2")] u64 wide(u64 x) {
+    return x;
+}
+
+i32 main() {
+    unsafe {
+        return (i32)wide(1);
+    }
+}
+```
+
+Built with `--target aarch64-linux-gnu --cpu neoverse-v2`, the call needs no `unsafe`.
+
+## Same results everywhere
+
+An operation gives the same lanes at every optimization level, on every `--cpu` and on WebAssembly with or without
+`simd128`. WebAssembly has no `bf16`.
