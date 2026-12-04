@@ -233,6 +233,31 @@ The compiler only adds it where it can prove it: a function with a `while`, `do`
 those. `willreturn` is never implied, because a panic (overflow, bounds check) ends the process instead of returning;
 write `[WillReturn]` yourself when that is what you mean.
 
+## Pointer Promises
+
+These tell the optimizer what it may assume about a pointer, so that it can, for example, move a load out of a loop.
+
+| Attribute | Goes on | Promise |
+|-----------|---------|---------|
+| `[Dereferenceable(n)]` | `T*` or `ptr` parameter, function result | the first `n` bytes behind it can be read |
+| `[DereferenceableOrNull(n)]` | `T*` or `ptr` parameter, function result | the same, or the pointer is `null` |
+| `[NoUndef]` | parameter, function result | the value is never undefined |
+| `[NoFree]` | pointer parameter | the memory behind it is not freed through it (on a function `[NoFree]` is about the whole body) |
+
+```djinn
+i32 sum([Dereferenceable(4)] [Align(4)] i32* value, i32 times) {
+    mut i32 total = 0;
+    for (mut i32 i = 0; i < times; i++) {
+        total += *value;    // the load can be moved before the loop
+    }
+    return total;
+}
+```
+
+`n` is a positive literal, and moving loads needs `[Align(a)]` as well. A `Dereferenceable`, `DereferenceableOrNull` or parameter `NoFree` on something that is not a pointer, including a `T*?`, is warned (`E8000`) and ignored.
+
+Nothing checks `Dereferenceable`, `DereferenceableOrNull` or `NoUndef`, and none of these is inferred from `T*`: a false promise is undefined behavior, even when safe code makes the call.
+
 ## Attribute Promises
 
 Many attributes are promises to the optimizer, and a false one is undefined behavior. The compiler warns (`W8006`) when it can show that one is false, and `--verify-attrs` turns the warning into an error (`E8006`):
@@ -298,6 +323,10 @@ struct Math {
 | `NoUnwind` | Function, Method | - | `nounwind` |
 | `WillReturn` | Function, Method | - | `willreturn` |
 | `NoRecurse` | Function, Method | - | `norecurse` |
+| `Dereferenceable` | Parameter, Function, Method, return value | `i64 bytes` | `dereferenceable` |
+| `DereferenceableOrNull` | Parameter, Function, Method, return value | `i64 bytes` | `dereferenceable_or_null` |
+| `NoUndef` | Parameter, Function, Method, return value | - | `noundef` |
+| `NoFree` | Parameter, Function, Method | - | `nofree` |
 | `Align` | Struct, Field, Parameter, Function, Method | `i32 value` | alignment |
 | `intrinsic` | Struct | - | compile-time |
 | `NoMangle` | Function, Struct | - | skip mangling |

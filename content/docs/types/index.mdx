@@ -142,7 +142,7 @@ The `kind` field allows the runtime to read and format values without unboxing t
 Combined with `type.size`, the runtime can cast `void* data` to the correct pointer type and read the value directly — no unboxing needed.
 
 ```djinn
-void inspect(object obj) {
+unsafe void inspect(object obj) {
     if (obj.type.kind == 0 && obj.type.size <= 4) {
         i32* val = (i32*)obj.data;
         printf("integer: %d\n", *val);
@@ -174,6 +174,16 @@ i32 main() {
     return 0;
 }
 ```
+
+Safe code may read through a `T*`, so building one from a pointer that promises less memory needs `unsafe` (error `E3052`): from `void*`, from a raw pointer (`ptr`, `ptr<T>`), or from a pointer to another element type, cast or implicit. Casts between integers of the same width (`i8*` to `u8*`) and conversions to `void*` or to a raw pointer stay safe. Arguments of `extern` functions are exempt from the implicit rule.
+
+Turning a byte pointer into text also needs `unsafe`: the implicit conversion from `i8*` to `str` or `string`, a cast `(str)p`, and `$"{p}"`. The text is read up to a NUL byte the pointer may not have.
+
+The `data` of an `arr<T>`, and its `ptr()`, are raw pointers: an empty or zeroed array has nothing behind them, so reading through them needs `unsafe`. Index the array itself in safe code. `str.data` and `string.data` are raw pointers too.
+
+A `T*` does not start as null in safe code: a variable without a value, a zeroed or partial initializer and a constructor that leaves a `T*` field out need `unsafe`. Give a value, or declare it `T*?`.
+
+The methods of `str`, `string`, `arr<T>`, `slice<T>` and the other std collections trust their pointer and length, so building one field by field, changing a field or taking its address needs `unsafe`. Mark a struct of your own with `[UnsafeFields]` to ask the same.
 
 A string literal converts to `str`, `string`, `i8*`, `ptr<i8>` or `void*`, and never to a pointer of another type. When both `str` and a pointer overload exist, `f("text")` picks `str`. A `str` or `string` does not decay to a pointer; call `.toCString()` to get a null-terminated copy.
 
@@ -225,7 +235,9 @@ element of the same kind and signedness (`[1, big]` with an `i64` is an `arr<i64
 
 ## Unsafe pointer operations
 
-Indexing a pointer (`p[i]`, read or write) is an unsafe operation: it needs an `unsafe` block or an `unsafe` function, otherwise error `E3052`. The compiler cannot check the bounds of a raw address, so it does not do it for you. Use `str`, `arr<T>` or `array<T>` for sequences in safe code.
+Indexing a pointer (`p[i]`, read or write) and pointer arithmetic (`p + i`, `p - i`, `++`, `--`, `+=`, `-=`), on `T*` and raw pointers alike, are unsafe operations: they need an `unsafe` block or an `unsafe` function, otherwise error `E3052`. A pointer does not carry the bounds of the memory it points into, so the compiler cannot check them. Use `str`, `arr<T>` or `slice<T>` for sequences in safe code. Comparing pointers is safe.
+
+`*p + 100` adds to the value `p` points at and stays safe; `*(p + 100)` moves the pointer and needs `unsafe`.
 
 Casting an integer to a pointer, including the literal `0` as in `(T*)0`, is also unsafe. To say "no pointer" in safe code, declare the type as `T*?` and use `null`.
 
