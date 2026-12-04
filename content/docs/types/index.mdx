@@ -225,7 +225,9 @@ element of the same kind and signedness (`[1, big]` with an `i64` is an `arr<i64
 
 ## Unsafe pointer operations
 
-Indexing a pointer (`p[i]`, read or write) is an unsafe operation: it needs an `unsafe` block or an `unsafe` function, otherwise error `E3052`. The compiler cannot check the bounds of a raw address, so it does not do it for you. Use `str`, `arr<T>` or `array<T>` for sequences in safe code.
+Indexing a pointer (`p[i]`, read or write) and pointer arithmetic (`p + i`, `p - i`, `++`, `--`, `+=`, `-=`), on `T*` and raw pointers alike, are unsafe operations: they need an `unsafe` block or an `unsafe` function, otherwise error `E3052`. A pointer does not carry the bounds of the memory it points into, so the compiler cannot check them. Use `str`, `arr<T>` or `slice<T>` for sequences in safe code. Comparing pointers is safe.
+
+`*p + 100` adds to the value `p` points at and stays safe; `*(p + 100)` moves the pointer and needs `unsafe`.
 
 Casting an integer to a pointer, including the literal `0` as in `(T*)0`, is also unsafe. To say "no pointer" in safe code, declare the type as `T*?` and use `null`.
 
