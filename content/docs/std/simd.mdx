@@ -60,7 +60,9 @@ The operations that give another shape are generic functions of `Vectors`, so on
 
 ## CPU features
 
-A program is compiled for a baseline CPU (SSE2 on x86-64) unless `--cpu` or `--features` say more. A function can ask
+Without `--cpu`, code uses the baseline of the target: SSE2 on x86-64, NEON on AArch64, no SIMD on WebAssembly
+(`--features +simd128` turns it on). `--cpu <name>` gives the code the features that CPU has, on x86 and AArch64
+(`--cpu neoverse-v2` includes `sve2`), and `--features` adds or removes single ones. A function can ask
 for more with `[Target("...")]`, and `Cpu` tells at run time whether the CPU has it:
 
 ```djinn
@@ -87,3 +89,9 @@ AArch64. `Cpu` has `features()`, `has(bits)` and `has_sse2`, `has_ssse3`, `has_s
 
 The text hash of `str` and `string` uses this: texts over 64 bytes run on two `vector<u64, 4>`, with AVX2 when the CPU
 has it.
+
+## Same results everywhere
+
+An operation gives the same lanes at every optimization level, on every `--cpu` and on WebAssembly with or without
+`simd128`. WebAssembly has no `bf16`, and it keeps intermediate `f16` results in `f32`, so a sum of `f16` values (also
+`reduce_add`) can differ from the native one in the last bit.
