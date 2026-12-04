@@ -212,6 +212,18 @@ next await that really waits on a coroutine.
 The conversion does not depend on the optimization level: `-O0`, `-O2` and `--run` behave the same. Pass
 `--no-async-elision` to keep every `async` function a coroutine (no conversion and no `E6004`).
 
+## Tasks returned to a callback
+
+A lambda passed where a `fn` returning nothing is expected may return a task: the task is spawned.
+
+```djinn
+task<void> save() { await Task.delay(10); }
+
+void on_click(fn() -> void handler) { handler(); }
+
+on_click(() => save());   // the same as () => { spawn save(); }
+```
+
 ## Async Main
 
 When `main` is declared as `async`, the compiler automatically generates:
