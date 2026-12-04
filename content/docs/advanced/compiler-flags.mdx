@@ -206,7 +206,7 @@ with `--harden=<level>` or `harden:` in `djinn.proj`; `on` is a shortcut for `st
 | `sspstrong` stack protector on every function | Djinn code, Linux (not Android yet: its guard lives in a TLS slot that needs per-architecture module flags) | A stack buffer overflow overwriting the return address: the canary changes and the program aborts | About 1–2%; frames with arrays or taken addresses only |
 | `-z relro -z now` | link, Linux and Android | Overwriting the GOT (the table of addresses of dynamic functions such as `printf`) to redirect a call | Slightly slower startup: all symbols resolve at load |
 | `-z noexecstack` | link, Linux and Android | Running injected code from the stack | None |
-| `-pie` | link, Linux and Android (not for `-shared`) | A fixed load address: ASLR moves the program too | Negligible on 64-bit |
+| `-pie` | link, Linux (with `clang` or `--lld`) and Android (not for `-shared`) | A fixed load address: ASLR moves the program too | Negligible on 64-bit |
 | `-fcf-protection=full` (x86-64) or `-mbranch-protection=standard` (arm64), and the matching module flags in Djinn code | Linux, Android, C runtime and Djinn code | Jumping into the middle of a function: Intel CET (`endbr64`) or ARM BTI/PAC markers on indirect-call targets | Under 1%; the markers are no-ops on CPUs without the feature |
 | Control Flow Guard (`cfguard` + `/guard:cf`) | Windows, `strict` only | An indirect call to an address that is not a function start | Small. Checked on this repo: the table has the functions and `--run` (the JIT) still works |
 | ShadowCallStack (`shadowcallstack`, `+reserve-x18`) | Android arm64, `strict` only | A return address overwritten on the stack: returns use a separate stack in `x18` | Small; reserves a register |
@@ -220,16 +220,22 @@ as a DLL and the web target has no stack to smash.
 `unsafe` blocks keep the protections: raw pointers are where overflows come from. Only behaviors that could
 change a correct program would be switched off there, and none is on today.
 
-Code run by the JIT (`--run`, procedural macros) is not hardened: it is built differently from an
-ahead-of-time object. What was tested: all of this builds and runs on Windows x64 (CFG included). The Linux
-and Android paths (PIE, CET/BTI, ShadowCallStack) are written against the same flags `clang` uses but were not run
-on those systems yet. Plan and background: [issue #191](https://github.com/IDjinn/djinn/issues/191).
+Code run by the JIT (`--run`, `--tiered`) gets the same stack protector and branch markers as ahead-of-time code,
+but never Control Flow Guard or ShadowCallStack; `--no-jit-harden` (`jit-harden: false` in `djinn.proj`) turns the
+protections off. Procedural macros run the code of their library, hardened as the library was built. A library built
+with `--harden=strict` works in the JIT: on Windows its Control Flow Guard checks pass everything through.
+
+CI runs these paths on Windows x64, Linux x86-64 and Linux arm64. Android builds are checked at link and assembly
+level; hardened programs have not been run on an Android arm64 device. Plan and background:
+[issue #191](https://github.com/IDjinn/djinn/issues/191).
 
 ## Sanitizers
 
 `--sanitize=address|undefined|thread` (a comma list; `address` and `thread` cannot be combined, `off` clears it)
 or `sanitize:` in `djinn.proj` instruments the program for debugging. It needs the `clang` driver to link, so it is
-not available for WebAssembly, Android or `--lld`.
+not available for WebAssembly, Android or `--lld`. It is also an error with `--run`, since the compiler has no
+sanitizer runtime, and `--run` refuses a library built with `address` or `thread` (see
+[libraries](/docs/advanced/libraries#hardened-and-sanitized-libraries)).
 
 | Sanitizer | What it instruments | Notes |
 | --- | --- | --- |
