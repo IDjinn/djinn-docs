@@ -38,7 +38,7 @@ freely with their fixed-width equivalents (`i64`, `f32`, `f64`).
 
 ## Overflow Modes
 
-Plain integer arithmetic is checked: when `+`, `-`, `*`, unary `-`, `++`/`--` or `/` overflows, the function throws the builtin `Overflow` error if it lists it in `throws(...)` (or has a bare `throws`), and the program stops with a report otherwise. A constant expression that overflows is a compile error. To get another behavior, give the type or the literal a suffix. Every integer type — and integer literals — accept a suffix that selects what happens when an operation overflows:
+What arithmetic without a suffix does on overflow depends on the file: it wraps by default, and is checked under `overflow: "checked"` in `djinn.proj` or `--overflow=checked`. Checked arithmetic (`+`, `-`, `*`, unary `-`, `++`/`--`) throws the builtin `Overflow` error if the function lists it in `throws(...)` (or has a bare `throws`), and stops the program with a report otherwise. To fix the behavior regardless of the file, give the type or the literal a suffix. Every integer type — and integer literals — accept a suffix that selects what happens when an operation overflows:
 
 | Suffix | Mode | Behavior on overflow |
 |--------|------|----------------------|
@@ -115,8 +115,8 @@ i32w wrapped = 3000000000w; // ok: wraps to -1294967296
 
 ### What is covered
 
-The `+`, `-`, `*`, `/`, `%` operators, unary negation (`-x`) and `++`/`--` all honor the overflow
-mode — including the `INT_MIN / -1` edge case for division and remainder.
+The `+`, `-`, `*` and `/` operators, unary negation (`-x`) and `++`/`--` all honor the overflow
+mode, in generated code and in compile-time evaluation. The one overflowing division is described below.
 
 ### Literals
 
@@ -129,7 +129,72 @@ u8 flags = 0b1010_0101;
 i32 billion = 1_000_000_000;
 ```
 
-A literal that does not fit its type is a compile error in every base.
+A literal that does not fit its type is a compile error in every base. A literal holds at most 64
+bits (up to `18446744073709551615`): a larger one is error `E1003` in every base. Build wider `i128`
+and `u128` values from smaller ones:
+
+```djinn
+constexpr u128 high = (u128)1 << 100;
+constexpr u128 pair = ((u128)0xDEAD_BEEF << 64) | (u128)0xCAFE;
+constexpr i128 smallest = (i128w)1 << 127;
+```
+
+## Division and Remainder
+
+Integer `/` truncates toward zero, and `%` is the truncated remainder: it takes the sign of the
+dividend, and `(a / b) * b + a % b == a` always holds. This is the behavior of C99 and C++11. The type
+of the operands selects signed or unsigned division.
+
+| Expression | Result |
+| --- | --- |
+| `7 / 2`, `7 % 2` | `3`, `1` |
+| `-7 / 2`, `-7 % 2` | `-3`, `-1` |
+| `7 / -2`, `7 % -2` | `-3`, `1` |
+| `-7 / -2`, `-7 % -2` | `3`, `-1` |
+
+There is no separate floored modulo operator.
+
+A zero divisor throws the builtin `DivisionByZero` error where the function lists it in `throws(...)`
+(or has a bare `throws`) and stops the program with a report anywhere else. In a constant expression,
+and for a constant zero divisor, it is a compile error.
+
+The only division that overflows is the minimum value of a signed type divided by `-1`:
+
+| Mode | `MIN / -1` |
+| --- | --- |
+| `s` | `MAX_VALUE` |
+| `c`, or checked by the file's default in a function that lists `Overflow` | throws `Overflow` |
+| otherwise, including `w` and `t` | stops the program with a report |
+| constant expression | compile error, except in `s` mode |
+
+`MIN % -1` is `0`.
+
+On `f32` and `f64`, `/` follows IEEE 754 (a zero divisor gives an infinity or NaN) and `%` is the
+remainder of the truncated quotient, like C's `fmod`: `-7.5 % 2.0` is `-1.5`.
+
+## Shifts
+
+The amount of `<<` and `>>` must be at least `0` and less than the width of the value, otherwise the
+program stops with a report, or the constant expression is a compile error. `>>` keeps the sign of a
+signed value and fills an unsigned one with zeros.
+
+## Constant Expressions
+
+`constexpr` and `consteval` variables and functions are evaluated by the compiler with the same results
+the generated code gives at run time, for every integer width up to `i128` and `u128`: arithmetic in
+each overflow mode, division and remainder, shifts, `&`, `|`, `^`, `~`, comparisons and conversions.
+`f32` is rounded after every step.
+
+What would stop the program at run time is a compile error in a constant expression: an overflow in a
+mode that does not wrap or saturate, a division by zero, a shift amount out of range, a float that does
+not fit the integer type, and a conversion to `bool` of anything but `0` or `1`.
+
+Arithmetic made only of literals is computed before it is narrowed, so `(u8)(200 + 100)` is an error
+just like `(u8)300`.
+
+Compile-time memory does not hold 128-bit integers: an `i128` or `u128` field of a struct built during
+evaluation, or one stored through a compile-time pointer, is rejected. `constexpr` variables, parameters,
+locals and return values of those types work, as do `constexpr` arrays and static struct data.
 
 ## IEEE 754
 
@@ -276,7 +341,18 @@ runtime zero check.
 
 ## Booleans
 
-`bool` occupies one byte in memory and only holds `0` or `1`. `&&` and `||` short-circuit; `&`, `|` and `^` always evaluate both sides. Booleans have `==` and `!=`, but no arithmetic and no ordering: `a < b` between two bools is a compile error.
+`bool` occupies one byte in memory and only holds `0` or `1`.
+
+| Operation | Rule |
+| --- | --- |
+| `&&`, `\|\|` | short-circuit: the right side runs only when it decides the result |
+| `&`, `\|`, `^` | always evaluate both sides, and give a `bool` |
+| `!` | negation |
+| `==`, `!=` | comparison |
+| `+`, `-`, `*`, `/`, `%` | compile error `E3041` |
+| `<`, `<=`, `>`, `>=` | compile error with the standard library, which disables them |
+| `(bool)value` | accepts only `0` or `1` (`0.0` or `1.0` from a float): a report at run time, a compile error on a constant |
+| `(i32)flag` | `0` or `1` |
 
 ## Disabling an operator
 
