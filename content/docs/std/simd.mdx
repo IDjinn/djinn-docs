@@ -46,4 +46,5 @@ Built with `--target aarch64-linux-gnu --cpu neoverse-v2`, the call needs no `un
 ## Same results everywhere
 
 An operation gives the same lanes at every optimization level, on every `--cpu` and on WebAssembly with or without
-`simd128`. WebAssembly has no `bf16`.
+`simd128`. WebAssembly has no `bf16`, and it keeps intermediate `f16` results in `f32`, so a sum of `f16` values (also
+`reduce_add`) can differ from the native one in the last bit.
