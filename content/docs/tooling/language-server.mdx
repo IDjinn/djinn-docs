@@ -6,7 +6,7 @@ title: Language Server
 
 ## Features
 
-- Diagnostics: the lexical lint shows immediately, then the real compiler errors from `djinnc --check` replace it. Unsaved buffers are checked as they are, without saving.
+- Diagnostics: the lexical lint shows immediately, then the real compiler errors from `djinnc --check` replace it. Unsaved buffers are checked as they are, without saving. Syntax errors come all at once: `--check` skips past a broken statement or declaration and keeps parsing, while a build stops at the first one. A file whose tokens or macros are broken still reports only that error.
 - Hover, go to definition, go to type definition, find references, document highlights.
 - Rename, with prepare-rename.
 - "Did you mean" quick fixes for misspelled variables, functions, members and types. A suggestion is made only when one name in scope is clearly the closest (one edit away, two for long names), so a plain unknown name gets no hint.
@@ -14,7 +14,7 @@ title: Language Server
 - Signature help.
 - Document and workspace symbols, and folding ranges.
 - Semantic highlighting for identifiers and builtin types.
-- Doc comments (`///` and `/** */`) in hover and completion.
+- [Documentation comments](../basics/documentation-comments) (`///` and `/** */`) with XML tags: hover, completion, signature help, diagnostics and rename.
 
 Symbol navigation uses its own tolerant scanner, not the compiler, so it keeps working while the file has errors. Member lookups follow the inferred type of the receiver; when it cannot be inferred, references and rename skip that access.
 
@@ -28,7 +28,7 @@ This builds the runtime library (it needs `clang` and `llvm-ar` or `ar`, because
 
 ## How the compiler check runs
 
-The server finds the nearest `djinn.proj` above the file and runs `djinnc` on that project's `sources`, `libs` and `library-mode`, with `--check --diagnostics-format=json`. A file outside any project is checked on its own with `--std`. Checks are debounced and are cancelled when new input arrives.
+The server finds the nearest `djinn.proj` above the file and runs `djinnc` on that project's `sources`, `libs` and `library-mode`, with `--check --diagnostics-format=json`. A file outside any project is checked on its own with `--std`. The project's [language version](../advanced/language-versions), `overflow:` and `warn-overflow:` go to the compiler too; the version needs djinnc 0.8 or newer. Checks are debounced and are cancelled when new input arrives.
 
 ## Settings
 
@@ -46,4 +46,4 @@ The server also answers a custom `djinn/info` request with the compiler, runtime
 
 ## VS Code
 
-The extension in `tools/vscode-djinn` starts the server and adds `Djinn: Build`, `Djinn: Build and Run`, `Djinn: Check Project` and `Djinn: Restart Language Server`, plus a `djinn` task type and a `$djinnc` problem matcher. Settings are under `djinn.*`.
+The extension in `tools/vscode-djinn` starts the server and adds `Djinn: Build`, `Djinn: Build and Run`, `Djinn: Check Project` and `Djinn: Restart Language Server`, plus a `djinn` task type and a `$djinnc` problem matcher. Typing `///` above a declaration writes its documentation comment, and the `>` of an XML tag adds the closing tag (`djinn.documentation.*`). Settings are under `djinn.*`.

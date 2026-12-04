@@ -52,6 +52,9 @@ A struct without its own `disposable()` releases its `Disposable` fields, last f
 - Before `return`, `throw` and an error propagated with `try`.
 - On `break` and `continue`, for the variables declared inside the loop body.
 - When the variable is assigned again: the previous value is disposed first.
+- When a field of a struct is assigned again (`this.items = ...`, `box.item = ...`): the previous value is disposed first.
+  The first assignment inside a constructor, and into a field of a local declared without an initializer or reached
+  through another pointer, does not dispose anything, because the field may not hold a value yet.
 
 ### Moves
 
@@ -63,8 +66,58 @@ File b = a;         // a is moved, only b is disposed
 ```
 
 A local is moved when it initializes a variable, is assigned to a variable, a field or an index, is returned, is used as a
-field value in a struct initializer, or is passed by value to a function. Using it afterwards is error `E5001`. Assigning
-to it again re-initializes it.
+field value in a struct initializer or as the payload of a union variant, or is passed by value to a function, including
+when it is wrapped into an `optional<T>` parameter. Using it afterwards is error `E5001`. Assigning to it again
+re-initializes it.
+
+### Explicit calls and moving out of places
+
+`disposable()` runs only from the compiler. Calling it by hand (`x.disposable()`, `this.items.disposable()` inside
+`disposable()`) is error `E5007`: the end-of-scope drop and the field drop glue would run it a second time.
+
+A value that needs disposal cannot be moved out of a field, an element or a pointer (`Handle h = box.item;`,
+`consume(*p)`): its owner would dispose it again. This is error `E5008`. Read the field you need, restructure so the
+value is moved as a whole, or use `unsafe` code, where the check is off.
+
+### Unions
+
+A union (an enum with a payload, such as `optional<T>` or `result<T, E>`) never disposes what it holds. Disposal is the
+job of whoever takes the payload out.
+
+```djinn
+optional<File> open_log() {
+    File log = { .handle = open("log.txt") };
+    return optional::Value(log);   // log moves into the union, it is not closed here
+}
+
+void archive(File taken) { }       // owns its argument and closes it
+
+i32 main() {
+    optional<File> found = open_log();
+    if (found is Value file) { i32 handle = file.handle; }   // reading leaves the payload in found
+    if (found is Value taken) { archive(taken); }            // moves the payload out and consumes found
+    return 0;
+}
+```
+
+A name bound by `is` or by a `switch` arm refers to the payload. Reading it changes nothing. Moving it (passing it by
+value, storing it, returning it, putting it into another variant) hands the value to the new owner and moves what was
+matched with it:
+
+- a local becomes moved, so using it again is error `E5001` until it is assigned again. This also holds when the union
+  is nested in another one.
+- a field, an element or a pointer cannot be moved from, so it is error `E5008`.
+- a temporary (`if (open_log() is Value file)`) has no other owner, so nothing else happens.
+
+A payload that is never taken out is not disposed. To release it, move it into a local or pass it by value. The rule
+applies to payloads that need disposal; matching an `optional<i32>` or `optional<str>` consumes nothing.
+
+### Initialization
+
+A field whose type needs disposal must have a value before the struct can be dropped:
+
+- a struct initializer must give every such field a value (`E5009` otherwise);
+- a constructor must assign every such field with a statement at the top of its body, before any `return` (`E5009`).
 
 ### Parameters
 
@@ -110,7 +163,13 @@ string joined = owned + owned;   // operators borrow their operands
 
 - Passing through a property setter, an operator or an extern function does not move the value.
 - Temporaries that are never stored in a variable are not disposed.
+- A payload left inside a union is not disposed, even when the union is a local that goes out of scope.
+- A union copied whole out of a field, an element or a pointer is not tracked.
 - A value moved into a container, or into a field of an existing variable, is not tracked.
+- A field assigned through a raw pointer, or a field of a local declared without an initializer, does not dispose its
+  previous value, and a local declared without an initializer is never disposed after only its fields were assigned.
+- Manual `free` or `__djinn_free` of memory that a `Disposable` also releases is not detected: the compiler cannot see
+  what an extern call or a raw pointer owns.
 - A `Disposable` constructed by a generic instance whose `disposable()` is never instantiated is skipped.
 - Variables declared in the initializer of a `for` live until the end of the enclosing block.
 - A coroutine cancelled while suspended does not dispose its locals.
@@ -137,6 +196,28 @@ Point* point = boxed.get();   // borrow, valid while boxed is alive
 `shared<T>` (namespace `std::memory`) is a reference-counted owner. The count is atomic, so handles can be released from
 different threads. `clone()` returns a new handle and increments the count; each handle is a Value and releases one
 reference at the end of its scope. When the last handle goes away, the value is disposed and the memory is freed.
+
+The counter and the payload share one heap block. `clone()` raises the count with a compare-and-swap loop and panics if
+the count is already zero, so a released block is never resurrected.
+
+### Memory ordering
+
+Every `atomic<T>` operation is sequentially consistent, which is stronger than the acquire/release protocol a reference
+count needs. The decrement that drops the last reference therefore synchronizes with every earlier release of the other
+handles, so the payload is destroyed after all their writes are visible. `references()` is a snapshot: it is stale when
+it returns and must not drive a decision.
+
+### Sharing handles between threads and coroutines
+
+A handle is a Value with one owner. Give every thread or coroutine its own handle with `clone()` before it starts, and let
+each one release its handle when it ends; this is safe from any thread. What is not safe is one handle that several
+threads read and release at the same time (a handle in a shared variable): `clone()` assumes its source is alive for the
+whole call, and the language has no `Send`/`Sync` to enforce that. A handle may cross an `await`, and the coroutine may
+resume on another thread.
+
+`get()` is `unsafe` and returns a plain pointer, but a pointer declared as `T* p = handle.get();` borrows `handle`: moving
+or releasing the handle while `p` is in scope is error `E5003`. A pointer that is copied or stored elsewhere is not
+tracked.
 
 ```djinn
 import std::memory;

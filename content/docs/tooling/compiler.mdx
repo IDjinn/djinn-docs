@@ -22,7 +22,8 @@ djinnc a.djinn b.djinn -o app       # several files share types and namespaces
 | Option | Effect |
 |---|---|
 | `-o <path>` | Output executable. |
-| `-O1`, `-O2`, `-O3`, `-Os`, `-Oz` | Optimization level (default pipeline is `O0`). |
+| `--debug`, `--release` | Build variant (default `--debug`), see [below](#debug-and-release). |
+| `-O1`, `-O2`, `-O3`, `-Os`, `-Oz` | Optimization level. |
 | `--std`, `--std-dir <dir>` | Compile the standard library too. |
 | `--runtime-dir <dir>` | Directory with the runtime C sources. |
 | `--runtime-lib <lib>` | Link a prebuilt runtime instead of recompiling it. |
@@ -31,6 +32,30 @@ djinnc a.djinn b.djinn -o app       # several files share types and namespaces
 | `--target <triple>` | Target triple. Non-x86 targets only support `--emit-ir`. |
 | `--link-arg <arg>` | Extra linker argument (repeatable). |
 | `--version` | Print the compiler version. |
+
+## Debug and release
+
+A build without a flag is a **debug** build: `-O0`, debug information (on Windows also a PDB) and the stack frames behind panic reports and `Error.stackTrace`. `--release` is `-O2` without any of those; use it for what you ship. `--stack-frames` and `-g` bring them back, and `Build.Debug` follows the variant. The last line of a build names it: `done 'app' (debug, overflow: wrap)`.
+
+## Integer overflow
+
+Arithmetic without a suffix **wraps**. `--overflow=checked`, or `overflow: "checked"` in `djinn.proj`, checks it; the standard library is built checked. Suffixes fix the behavior of one value, see [Numbers](/docs/types/numbers).
+
+| Warning | Reports |
+|---|---|
+| `E6012` | Arithmetic that wraps in a function whose `throws` lists `Overflow`. |
+| `E6013` | With `--warn-overflow` (`warn-overflow: true`): checked arithmetic or a narrowing cast without a suffix that can panic. |
+| `E6014` | A `throws` that lists `Overflow` where nothing throws it. |
+
+## Other options
+
+| Option | Effect |
+|---|---|
+| `--lang=<major.minor>`, `--lang-feature=<name>` | [Language version](/docs/advanced/language-versions) of the sources. |
+| `--progress=auto\|plain\|off` | Progress bar on a terminal, one line per stage elsewhere. |
+| `--permission` | Permission of an Android app (`permissions:` in `djinn.proj`). |
+
+In `djinn.proj`, `test-excludes:` lists files of `sources:` that a test build leaves out because its `test-libs:` already contain them.
 
 ## Looking at the output
 

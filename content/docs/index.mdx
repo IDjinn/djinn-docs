@@ -9,7 +9,7 @@ Djinn is a compiled, statically typed language with a familiar C-like syntax. It
 
 - **Fast** — Direct LLVM IR code generation with the usual `-O1`..`-O3` pipeline, attributes that map to LLVM attributes, and a range analysis that feeds the optimizer.
 - **Memory safe without a GC** — Immutable by default, move semantics, `Disposable` cleanup at the end of scope, a borrow checker and bounds-checked strings and arrays. Raw pointers need `unsafe`.
-- **Async by default** — Functions marked `async` become LLVM coroutines driven by an event loop and a thread pool.
+- **Async built in** — A function that returns `task<T>` and awaits becomes an LLVM coroutine driven by the runtime's event loop; the `async` keyword is optional.
 - **Errors are values** — `throws`, `try` and `switch` return plain values. There is no unwinding.
 - **Compile-time programming** — `constexpr`, `consteval`, hygienic macros and reflection that costs nothing when unused.
 - **C interop** — Call C libraries through `extern "C"` blocks.
@@ -18,10 +18,14 @@ Djinn is a compiled, statically typed language with a familiar C-like syntax. It
 ## Hello World!
 
 ```djinn
+import std::sys;
+
 void main() {
-    Console.printf("Hello world!");
+    Console.printf("Hello world!\n");
 }
 ```
+
+Build it with `djinnc hello.djinn -o hello --std`.
 
 ## How to read these docs
 
@@ -29,7 +33,7 @@ The sidebar follows a learning path. Read it top to bottom the first time; each 
 
 1. **Start here** — [install the compiler](/docs/installation) and take the [quick tour](/docs/tour).
 2. **Learn the language** — [Basics](/docs/basics) (variables, functions, control flow, error handling, namespaces) and [Types](/docs/types) (numbers, structs, enums, interfaces, generics, nullable types, ownership).
-3. **Going further** — [Async](/docs/async/async-await) and [Advanced](/docs/advanced) topics: compile-time evaluation, pattern matching, operators, macros, attributes, reflection, FFI and libraries.
+3. **Going further** — [Async](/docs/async/async-await) and [Advanced](/docs/advanced) topics: compile-time evaluation, pattern matching, operators, macros, attributes, contracts, reflection, FFI, libraries and the [UI framework](/docs/advanced/ui).
 4. **Standard library** — [overview](/docs/std) and one page per module.
 5. **Tooling** — the [compiler](/docs/tooling/compiler), the [test runner](/docs/tooling/testing) and the [language server](/docs/tooling/language-server).
 

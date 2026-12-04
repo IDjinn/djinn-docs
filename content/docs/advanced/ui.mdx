@@ -1,0 +1,47 @@
+---
+title: UI Framework
+description: One component code base for native windows, Android and the web.
+---
+
+`libs/ui` is an optional library: components with fine-grained reactivity (`render` runs once, there is no virtual DOM), JSX-like markup through the `html!` macro and render modes declared in code. The desktop host draws with Vulkan or a software rasterizer, Android has its own host, and `--target web` compiles the same components to JavaScript.
+
+```yaml
+compiler:
+  libs: ['std', 'ui_macros', 'ui']
+```
+
+```djinn
+import ui;
+
+struct Counter {
+    i32 start;
+
+    public unsafe Node render() {
+        signal<i32> count = state(this.start);
+        return html!{
+            <div class="p-4 flex gap-2">
+                <h2>Counter: {count}</h2>
+                <button on_click={() => count.set(count.get() + 1)}>+</button>
+                {if (count.get() > 9) { <b>big</b> } else { <i>small</i> }}
+            </div>
+        };
+    }
+}
+
+[Application(render: server)]
+struct App {
+    public unsafe Node render() {
+        return html!{ <main><Counter start={0}/></main> };
+    }
+}
+```
+
+## What is included
+
+- **Async everywhere**: event handlers, timers and hotkeys may call async functions. `resource<T>` holds a fetched value, `<Suspense>` and `<ErrorBoundary>` cover waiting and failure, `Background.run` moves CPU work to worker threads.
+- **Media**: `<img>` (PNG, JPEG, WebP, `object-fit`, `zoomable`), `<video>`, and a portable `Media` API for the device's pictures.
+- **Storage**: key-value `Storage` and `persisted<T>` signals.
+- **Kit**: styles and a default theme, layout, focus and keyboard, router, animation, hotkeys and virtual lists.
+- **HTTP**: [`std::net::HttpClient`](/docs/std/http) works on every target.
+
+The full reference is [libs/ui/README.md](https://github.com/IDjinn/djinn/blob/master/libs/ui/README.md), and the [examples](https://github.com/IDjinn/djinn/tree/master/examples) build a native window, a web page and Android apps.

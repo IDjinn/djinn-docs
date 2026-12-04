@@ -55,6 +55,9 @@ i32c checked = 232343c;         // throws Overflow
 i32s saturation = 23498s;       // clamps to i32.MAX_VALUE
 ```
 
+As a type argument the suffix is part of the instance: `Box<i32s>` and `Box<i32>` are
+[different types](/docs/types/generics#overflow-modes).
+
 The mode is a property of the operation's operands: the left operand's mode wins, and the right
 one applies when the left has none. Conflicting explicit modes are a compile error.
 

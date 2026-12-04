@@ -1,4 +1,4 @@
 {
   "title": "Basics",
-  "pages": ["index", "functions", "control-flow", "error-handling", "namespaces", "static-variables"]
+  "pages": ["index", "functions", "control-flow", "error-handling", "namespaces", "static-variables", "documentation-comments"]
 }

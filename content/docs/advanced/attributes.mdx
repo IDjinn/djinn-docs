@@ -233,6 +233,42 @@ The compiler only adds it where it can prove it: a function with a `while`, `do`
 those. `willreturn` is never implied, because a panic (overflow, bounds check) ends the process instead of returning;
 write `[WillReturn]` yourself when that is what you mean.
 
+## Attribute Promises
+
+Many attributes are promises to the optimizer, and a false one is undefined behavior. The compiler warns (`W8006`) when it can show that one is false, and `--verify-attrs` turns the warning into an error (`E8006`):
+
+| Attribute | Reported when |
+|-----------|---------------|
+| `[Const]` | the function reads memory it was given (also a field through `this`) or a mutable global |
+| `[NoRecurse]` | a cycle of direct calls leads back to the function |
+| `[NoFree]` | it frees or reallocates memory that existed before the call |
+| `[NoReturn]` | it can reach a `return`, a `throw` or the end of its body |
+| `[ReadOnly]` parameter | the memory behind it is written |
+| `[WriteOnly]` parameter | the memory behind it is read |
+| `[NonNull]` parameter | `null` is passed for it, or it is tested against `null` |
+| `[NonNull]` function | it returns `null` |
+| `[Restrict]` parameter | the same pointer is also passed for another pointer parameter of a function that may write |
+
+```djinn
+unsafe i32 first([NonNull] i32* value) {
+    if (value == null) {      // W8006: the test cannot be true if the promise holds
+        return 0;
+    }
+    return *value;
+}
+
+[NoRecurse] i32 count(i32 n) {
+    if (n <= 0) {
+        return 0;
+    }
+    return count(n - 1) + 1;  // W8006: it calls itself
+}
+```
+
+A function that is `[Pure]` or `[Const]` and writes, does I/O or suspends is always an error (`E7003`), with or without the flag.
+
+Only what can be shown is reported: an operation written in the function, or one that every call of a callee performs. No warning is not a proof. Aliases kept in locals, function values, interface calls and the bodies of compiled libraries are not followed, and a `[NoReturn]` function that leaves through a loop or a call that might not come back is accepted.
+
 ## Multiple Attributes
 
 Multiple attributes can be stacked on a single declaration:
@@ -252,6 +288,8 @@ struct Math {
 | Attribute | Targets | Parameters | LLVM |
 |-----------|---------|------------|------|
 | `ForceInline` | Function, Method | - | `alwaysinline` |
+| `Target` | Function, Method | `i8* features` (`"avx2, fma"`) | `"target-features"`; a call from code without them needs `unsafe`, see [SIMD](/docs/std/simd#cpu-features) |
+| `Simd` | Function, Method | `i8* operation` | the body is generated as vector code (`std::simd`) |
 | `NoInline` | Function, Method | - | `noinline` |
 | `NoReturn` | Function, Method | - | `noreturn` |
 | `Hot` | Function, Method | - | `hot` |
