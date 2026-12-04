@@ -64,6 +64,8 @@ f64 area(Shape shape) {
 See [Generics](/docs/types/generics) and [Interfaces](/docs/types/interfaces).
 
 ```djinn
+import std::types::constraints;
+
 T larger<T>(T a, T b) where T : Comparable<T> {
     if (a.compare(b) > 0) {
         return a;
@@ -84,7 +86,10 @@ i32? find(i32 id) {
     return null;
 }
 
-i32 value = find(3) ?? -1;
+i32 main() {
+    i32 value = find(3) ?? -1;
+    return value;
+}
 ```
 
 ## Errors are values
@@ -92,6 +97,14 @@ i32 value = find(3) ?? -1;
 See [Error handling](/docs/basics/error-handling).
 
 ```djinn
+struct DivisionByZeroError {
+    i32 dividend;
+
+    DivisionByZeroError(i32 dividend) {
+        this.dividend = dividend;
+    }
+}
+
 i32 division(i32 value, i32 divisor) throws(DivisionByZeroError) {
     if (divisor == 0) {
         throw DivisionByZeroError(value);
@@ -99,7 +112,10 @@ i32 division(i32 value, i32 divisor) throws(DivisionByZeroError) {
     return value / divisor;
 }
 
-i32 safe = try division(10, 0) ?: -1;
+i32 main() {
+    i32 safe = try division(10, 0) ?: -1;
+    return safe;
+}
 ```
 
 ## Ownership
@@ -110,12 +126,17 @@ Values with a destructor move instead of copying, and `Disposable` cleans up at 
 
 See [Async / Await](/docs/async/async-await).
 
+A function that returns `task<T>` and awaits is async; the `async` keyword is optional.
+
 ```djinn
-async i32 fetch_count() {
+import std::sys;
+
+task<i32> fetch_count() {
+    await Task.delay(10);
     return 42;
 }
 
-async i32 main() {
+task<i32> main() {
     i32 n = await fetch_count();
     return n;
 }

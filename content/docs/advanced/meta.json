@@ -1,4 +1,4 @@
 {
   "title": "Advanced",
-  "pages": ["index", "pattern-matching", "operator-overloading", "macros", "attributes", "contracts", "reflection", "extern", "libraries", "compiler-flags", "language-versions"]
+  "pages": ["index", "pattern-matching", "operator-overloading", "macros", "attributes", "contracts", "reflection", "extern", "libraries", "compiler-flags", "language-versions", "ui"]
 }
