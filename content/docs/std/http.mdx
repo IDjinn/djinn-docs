@@ -9,6 +9,7 @@ Redirects are followed, and the system's TLS and certificates are used.
 
 ```djinn
 import std::net;
+import std::sys;
 
 task<void> show() {
     HttpResponse response = await HttpClient.get("https://example.com/");
