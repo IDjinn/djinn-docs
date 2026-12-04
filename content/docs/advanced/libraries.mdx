@@ -128,6 +128,14 @@ djinnc app.djinn --std --lib-dir build/libs -o app.exe
 
 Generic instances, `constexpr` functions and macros stay in the interface, so they are still expanded in your program. The `std` object is linked whole; removing unused functions is tracked in the issue tracker.
 
+### Hardened and sanitized libraries
+
+`--run`, `--tiered` and procedural macros execute library code inside the compiler.
+
+- A library built with `--harden=strict` works there. On Windows its Control Flow Guard checks pass everything through, because code loaded this way is not registered as a call target; a linked program keeps the checks.
+- A library built with `--sanitize=address` or `thread` still provides its procedural macros, which run without instrumentation. `--run` refuses to execute it, since the compiler has no sanitizer runtime: link a program instead.
+- `--sanitize` together with `--run` is an error for the same reason.
+
 ## `.ll` Libraries (Legacy)
 
 Raw LLVM IR linking is still supported for advanced use cases.
