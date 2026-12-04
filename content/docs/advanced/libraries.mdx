@@ -101,6 +101,10 @@ A project lists libraries in `libs:`. A name resolves to `<lib dir>/<name>.djlib
 
 A compiler reads the libraries built by a compiler of the same major.minor version; build the others again. A library also keeps the [language version](/docs/advanced/language-versions) it was built in, whatever the program that uses it declares.
 
+### Inlining across the boundary
+
+A library also stores the bitcode of its small exported functions (at most 60 instructions), and of every exported function marked [`[ForceInline]`](/docs/advanced/attributes), whatever its size. A consumer built with `-O1` or higher (not `--tiered`) inlines them; at `-O0` calls stay calls. A body cannot cross the boundary when it is a coroutine or refers to symbols internal to the library object; building a library warns about a `[ForceInline]` function in that case.
+
 ### The standard library as a `.djlib`
 
 `--std` (or `std` in `libs:`) links `<lib dir>/std.djlib` when that file exists, so the program does not compile `std/` again. Only the code of your program is generated, and calls into `std` resolve to the library, like a call into libc. `--run` and `--check` use it too. When `std.djlib` is missing, `std` is compiled from source.
