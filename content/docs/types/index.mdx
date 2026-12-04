@@ -179,7 +179,11 @@ Safe code may read through a `T*`, so building one from a pointer that promises 
 
 Turning a byte pointer into text also needs `unsafe`: the implicit conversion from `i8*` to `str` or `string`, a cast `(str)p`, and `$"{p}"`. The text is read up to a NUL byte the pointer may not have.
 
-The `data` of an `arr<T>`, and its `ptr()`, are raw pointers: an empty or zeroed array has nothing behind them, so reading through them needs `unsafe`. Index the array itself in safe code.
+The `data` of an `arr<T>`, and its `ptr()`, are raw pointers: an empty or zeroed array has nothing behind them, so reading through them needs `unsafe`. Index the array itself in safe code. `str.data` and `string.data` are raw pointers too.
+
+A `T*` does not start as null in safe code: a variable without a value, a zeroed or partial initializer and a constructor that leaves a `T*` field out need `unsafe`. Give a value, or declare it `T*?`.
+
+The methods of `str`, `string`, `arr<T>`, `slice<T>` and the other std collections trust their pointer and length, so building one field by field, changing a field or taking its address needs `unsafe`. Mark a struct of your own with `[UnsafeFields]` to ask the same.
 
 A string literal converts to `str`, `string`, `i8*`, `ptr<i8>` or `void*`, and never to a pointer of another type. When both `str` and a pointer overload exist, `f("text")` picks `str`. A `str` or `string` does not decay to a pointer; call `.toCString()` to get a null-terminated copy.
 
