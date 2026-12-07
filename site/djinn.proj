@@ -3,8 +3,6 @@ version: "0.1.0"
 
 compiler:
   library-mode: false
-  # drop the code nothing calls: the ui library brings parts (storage, fetch) this site never uses
-  gc-sections: true
 
   output:
     file: "docs-site"

@@ -1,7 +1,8 @@
 # Builds the site with djinnc and publishes out/ to Vercel.
 #
-# Vercel cannot build it itself: djinnc needs clang and LLVM 21 to link the generator, which its build image lacks.
-# So the site is built here and uploaded already built (Vercel's Build Output API, `vercel deploy --prebuilt`).
+# Vercel cannot build it itself: its build image has no djinnc. The site is built here and uploaded already built
+# (Vercel's Build Output API, `vercel deploy --prebuilt`). It is built on Windows because the Windows release is the
+# one that ships the ui libraries.
 #
 # Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID (from .vercel/project.json after `vercel link`).
 name: Deploy
@@ -18,42 +19,28 @@ concurrency:
 
 env:
   DJINN_VERSION: v0.9.0
-  LLVM_VERSION: "21"
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install clang and LLVM
+      - name: Install djinnc with the ui libraries
+        shell: pwsh
         run: |
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
-          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_VERSION} main" | sudo tee /etc/apt/sources.list.d/llvm.list
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-${LLVM_VERSION} lld-${LLVM_VERSION} libllvm${LLVM_VERSION}
-          sudo ln -sf /usr/bin/clang-${LLVM_VERSION} /usr/local/bin/clang
-          sudo ln -sf /usr/bin/ld.lld-${LLVM_VERSION} /usr/local/bin/ld.lld
-
-      - name: Install djinnc
-        run: |
-          curl -fsSL "https://github.com/IDjinn/djinn/releases/download/${DJINN_VERSION}/install.sh" -o install.sh
-          DJINN_REPO=IDjinn/djinn sh install.sh --version "${DJINN_VERSION}" --ui -y --no-auto-update --no-path --no-extension
-          echo "$HOME/.djinn/current/bin" >> "$GITHUB_PATH"
-
-      # The Linux release has no 'ui' component yet: build ui_macros and ui from the compiler's source at the same tag,
-      # as the Windows release does, into the installed toolchain's lib/.
-      - name: Build the UI libraries
-        run: |
-          git clone --depth 1 --branch "${DJINN_VERSION}" https://github.com/IDjinn/djinn.git "$RUNNER_TEMP/djinn"
-          lib="$HOME/.djinn/current/lib"
-          for name in ui_macros ui; do
-            "$HOME/.djinn/current/bin/djinnc" "$RUNNER_TEMP/djinn/libs/$name" -o "$lib/$name.djlib" --lib-dir "$lib" --release -O0
-          done
-          ls -la "$lib"
+          Invoke-WebRequest "https://github.com/IDjinn/djinn/releases/download/$env:DJINN_VERSION/install.ps1" -OutFile install.ps1
+          $env:DJINN_REPO = "IDjinn/djinn"
+          ./install.ps1 -Version $env:DJINN_VERSION -Ui -NoExtension -NoAutoUpdate -NoPath -Quiet
+          Join-Path $env:LOCALAPPDATA "Djinn\current\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - name: Build the site
-        run: bash site/build.sh --release
+        run: |
+          djinnc --version
+          bash site/build.sh --release
 
       - name: Prepare the Vercel output
         run: |

@@ -25,8 +25,8 @@ of each page (`/docs/<page>.md`), `llms.txt` and `llms-full.txt`. Any static hos
 
 ## Deploy
 
-`.github/workflows/deploy.yml` builds the site on Ubuntu (djinnc needs clang and LLVM 21, which Vercel's build image
-lacks) and uploads `out/` to Vercel already built: production on `main`, a preview for each pull request. It needs the
+`.github/workflows/deploy.yml` builds the site on a Windows runner (Vercel's build image has no djinnc, and
+the Windows release is the one that ships the ui libraries) and uploads `out/` to Vercel already built: production on `main`, a preview for each pull request. It needs the
 repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. `vercel.json` turns off Vercel's own Git
 builds.
 
