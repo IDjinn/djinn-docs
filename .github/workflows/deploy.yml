@@ -41,6 +41,17 @@ jobs:
           DJINN_REPO=IDjinn/djinn sh install.sh --version "${DJINN_VERSION}" --ui -y --no-auto-update --no-path --no-extension
           echo "$HOME/.djinn/current/bin" >> "$GITHUB_PATH"
 
+      # The Linux release has no 'ui' component yet: build ui_macros and ui from the compiler's source at the same tag,
+      # as the Windows release does, into the installed toolchain's lib/.
+      - name: Build the UI libraries
+        run: |
+          git clone --depth 1 --branch "${DJINN_VERSION}" https://github.com/IDjinn/djinn.git "$RUNNER_TEMP/djinn"
+          lib="$HOME/.djinn/current/lib"
+          for name in ui_macros ui; do
+            "$HOME/.djinn/current/bin/djinnc" "$RUNNER_TEMP/djinn/libs/$name" -o "$lib/$name.djlib" --lib-dir "$lib" --release -O0
+          done
+          ls -la "$lib"
+
       - name: Build the site
         run: bash site/build.sh --release
 
