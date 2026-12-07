@@ -1,0 +1,338 @@
+import ui;
+import std::types;
+import std::collections;
+
+namespace docs;
+
+// Code blocks as Fumadocs draws them: a card with a copy button, or the editor island for ```lang editor.
+struct CodeBlocks {
+    public static unsafe Node render(str code, str lang, str meta) {
+        if (Chars.find(meta, "editor", 0) >= 0) {
+            str source = Txt.copy(code);
+            str language = Txt.copy(lang);
+            return html!{ <CodeEditor code={source} lang={language}/> };
+        }
+        Node figure = Node.element("figure").attr("class", "code-block").attr("data-code", "true");
+        if (lang.length > 0) {
+            figure.attr("data-lang", Txt.copy(lang));
+        }
+        str title = Txt.attr(meta, "title");
+        if (title.length > 0) {
+            figure.child(Node.element("div").attr("class", "code-title").child(Icons.of("file")).add(Txt.copy(title)));
+        }
+        figure.child(Node.element("button").attr("class", "code-action code-copy").attr("type", "button")
+            .attr("aria-label", "Copy Text").attr("title", "Copy").attr("data-copy", "true")
+            .child(Icons.of("copy")).child(Icons.of("check")));
+        figure.child(Node.element("pre").child(Highlight.code(Txt.copy(code), lang)));
+        return figure;
+    }
+}
+
+// <Example name="counter" />: the component running in the page (an island) beside its source, read from
+// site/src/examples/<name>.djinn so the two never differ. The tabs are radio buttons: no script needed.
+struct Examples {
+    public static unsafe Node mount(str name) {
+        if (name == "counter") {
+            return html!{ <CounterExample/> };
+        }
+        if (name == "todos") {
+            return html!{ <TodoExample/> };
+        }
+        if (name == "kit") {
+            return html!{ <KitExample/> };
+        }
+        return Node.element("p").add(Txt.cat("Unknown example: ", name));
+    }
+
+    // The example's file without its imports and namespace.
+    static unsafe str source(str name) {
+        str text = Txt.replace(Files.read(Txt.cat3("site/src/examples/", name, ".djinn")), "\r", "");
+        mut Strs lines = Txt.lines(text);
+        mut u32 from = 0;
+        while (from < lines.count && (Txt.starts(lines.at(from), "import ") || Txt.starts(lines.at(from), "namespace ") || Txt.is_blank(lines.at(from)))) {
+            from = from + 1;
+        }
+        mut u32 to = lines.count;
+        while (to > from && Txt.is_blank(lines.at(to - 1))) {
+            to = to - 1;
+        }
+        return Txt.join(&lines, from, to, "\n");
+    }
+
+    public static unsafe Node block(str name, str title, i32 number) {
+        mut TextBuffer id = TextBuffer.create();
+        id.append("example-");
+        id.append_number((i64)number);
+        str group = Txt.own(id);
+        str preview_id = Txt.cat(group, "-preview");
+        str code_id = Txt.cat(group, "-code");
+        Node box = Node.element("div").attr("class", "example");
+        if (title.length > 0) {
+            box.attr("aria-label", Txt.copy(title));
+        }
+        box.child(Node.element("input").attr("type", "radio").attr("name", group).attr("id", preview_id).attr("class", "example-radio example-radio-preview").attr("checked", "checked"));
+        box.child(Node.element("input").attr("type", "radio").attr("name", group).attr("id", code_id).attr("class", "example-radio example-radio-code"));
+        Node tabs = Node.element("div").attr("class", "example-tabs");
+        tabs.child(Node.element("label").attr("for", preview_id).attr("class", "example-tab example-tab-preview").child(Icons.of("eye")).add("Preview"));
+        tabs.child(Node.element("label").attr("for", code_id).attr("class", "example-tab example-tab-code").child(Icons.of("code")).add("Code"));
+        box.child(tabs);
+        box.child(Node.element("div").attr("class", "example-preview").child(Examples.mount(name)));
+        box.child(Node.element("div").attr("class", "example-code").child(CodeBlocks.render(Examples.source(name), "djinn", "")));
+        return box;
+    }
+}
+
+// The docs layout of Fumadocs: the sidebar (title, search, the page tree, GitHub and the theme), the page (breadcrumb,
+// title, description, actions, the content, previous / next) and "On this page".
+struct Layout {
+    static unsafe Node link_icon(str href, str icon, str label) {
+        return Node.element("a").attr("class", "icon-button").attr("href", href).attr("aria-label", label)
+            .attr("target", "_blank").attr("rel", "noreferrer noopener").child(Icons.of(icon));
+    }
+
+    // Whether the folder that opens at tree index 'open' holds page 'current'.
+    static unsafe bool folder_holds(u32 open, i32 current) {
+        mut i32 depth = 0;
+        for (mut u32 i = open; i < Site.tree_count(); i = i + 1) {
+            TreeItem* item = Site.item(i);
+            if (item.kind == TreeKind.OPEN) {
+                depth = depth + 1;
+            } else if (item.kind == TreeKind.CLOSE) {
+                depth = depth - 1;
+                if (depth == 0) {
+                    return false;
+                }
+            } else if (item.kind == TreeKind.PAGE && item.page == current) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static unsafe Node tree(i32 current) {
+        Node root = Node.element("div").attr("class", "sidebar-tree");
+        mut Node[16] stack;
+        mut i32 top = 0;
+        stack[0] = root;
+        for (mut u32 i = 0; i < Site.tree_count(); i = i + 1) {
+            TreeItem* item = Site.item(i);
+            Node parent = stack[top];
+            if (item.kind == TreeKind.SEPARATOR) {
+                parent.child(Node.element("p").attr("class", "sidebar-separator").add(item.label));
+            } else if (item.kind == TreeKind.PAGE) {
+                DocPage* page = Site.page((u32)item.page);
+                Node a = Node.element("a").attr("class", "sidebar-item").attr("href", page.url).add(item.label);
+                if (item.page == current) {
+                    a.attr("data-active", "true").attr("aria-current", "page");
+                }
+                parent.child(a);
+            } else if (item.kind == TreeKind.OPEN) {
+                Node folder = Node.element("details").attr("class", "sidebar-folder");
+                if (Layout.folder_holds(i, current)) {
+                    folder.attr("open", "open");
+                }
+                folder.child(Node.element("summary").attr("class", "sidebar-item sidebar-folder-trigger")
+                    .add(item.label).child(Icons.of("chevron-down")));
+                Node children = Node.element("div").attr("class", "sidebar-folder-content");
+                folder.child(children);
+                parent.child(folder);
+                if (top < 15) {
+                    top = top + 1;
+                    stack[top] = children;
+                }
+            } else if (item.kind == TreeKind.CLOSE) {
+                if (top > 0) {
+                    top = top - 1;
+                }
+            }
+        }
+        return root;
+    }
+
+    public static unsafe Node sidebar(i32 current) {
+        slice<str> none = Arrays.empty<str>();
+        return html!{
+            <aside id="sidebar" class="sidebar">
+                <div class="sidebar-header">
+                    <a class="brand" href="/">{Layout.logo()}<span>Djinn Lang</span></a>
+                    <span class="sidebar-close"><MenuButton close={true}/></span>
+                </div>
+                <div class="sidebar-search"><SearchButton compact={false}/></div>
+                <nav class="sidebar-viewport" aria-label="Docs">{Layout.tree(current)}</nav>
+                <div class="sidebar-footer">
+                    {Layout.link_icon(Site.GITHUB, "github", "GitHub")}
+                    <ThemeToggle/>
+                </div>
+            </aside>
+        };
+    }
+
+    // Applies the saved theme before the page paints (the ThemeToggle island would only do it once it loads).
+    public static unsafe Node theme_script() {
+        return Node.element("script").add("try{var t=localStorage.getItem(\"dj:ui/theme\");if(t===\"light\"||t===\"dark\")document.documentElement.setAttribute(\"data-theme\",t)}catch(e){}");
+    }
+
+    public static unsafe Node logo() {
+        return Node.element("span").attr("class", "logo").attr("aria-hidden", "true").add("dj");
+    }
+
+    // The header of a narrow screen: the title, search and the menu button.
+    public static unsafe Node navbar() {
+        return html!{
+            <header class="navbar">
+                <a class="brand" href="/">{Layout.logo()}<span>Djinn Lang</span></a>
+                <div class="navbar-actions">
+                    <SearchButton compact={true}/>
+                    <MenuButton close={false}/>
+                </div>
+            </header>
+        };
+    }
+
+    public static unsafe Node toc() {
+        Toc* toc = Markdown.toc();
+        Node list = Node.element("div").attr("class", "toc-list");
+        for (mut u32 i = 0; i < toc.ids.count; i = i + 1) {
+            Node a = Node.element("a").attr("href", Txt.cat("#", toc.ids.at(i))).attr("class", "toc-item")
+                .attr("data-depth", toc.levels.at(i)).add(toc.texts.at(i));
+            if (i == 0) {
+                a.attr("data-active", "true");
+            }
+            list.child(a);
+        }
+        Node aside = Node.element("aside").attr("id", "toc").attr("class", "toc");
+        if (toc.ids.count == 0) {
+            return aside;
+        }
+        aside.child(Node.element("p").attr("class", "toc-title").child(Icons.of("text")).add("On this page"));
+        aside.child(list);
+        return aside;
+    }
+
+    static unsafe Node actions(DocPage* page) {
+        str markdown = Txt.cat(page.url, ".md");
+        str absolute = Txt.cat(Site.ORIGIN, markdown);
+        str prompt = Txt.replace(Txt.cat3("Read ", absolute, ", I want to ask questions about it."), " ", "+");
+        Node menu = Node.element("div").attr("class", "action-menu");
+        menu.child(Layout.menu_link(Txt.cat(Site.SOURCE, page.file), "github", "Open in GitHub"));
+        menu.child(Layout.menu_link(absolute, "file", "View as Markdown"));
+        menu.child(Layout.menu_link(Txt.cat("https://chatgpt.com/?hints=search&q=", prompt), "external", "Open in ChatGPT"));
+        menu.child(Layout.menu_link(Txt.cat("https://claude.ai/new?q=", prompt), "external", "Open in Claude"));
+        Node open = Node.element("details").attr("class", "action-open")
+            .child(Node.element("summary").attr("class", "action-button").add("Open").child(Icons.of("chevron-down")))
+            .child(menu);
+        Node copy = Node.element("button").attr("class", "action-button").attr("type", "button").attr("data-copy-url", markdown)
+            .child(Icons.of("copy")).child(Icons.of("check")).add("Copy Markdown");
+        return Node.element("div").attr("class", "page-actions").child(copy).child(open);
+    }
+
+    static unsafe Node menu_link(str href, str icon, str label) {
+        Node a = Node.element("a").attr("class", "action-item").attr("href", href).child(Icons.of(icon)).add(label);
+        if (Txt.starts(href, "http")) {
+            a.attr("target", "_blank").attr("rel", "noreferrer noopener");
+        }
+        return a;
+    }
+
+    static unsafe Node footer(i32 current) {
+        Node nav = Node.element("nav").attr("class", "page-footer");
+        i32 before = Site.neighbour(current, -1);
+        i32 after = Site.neighbour(current, 1);
+        if (before >= 0) {
+            DocPage* page = Site.page((u32)before);
+            nav.child(Node.element("a").attr("class", "footer-card").attr("href", page.url)
+                .child(Node.element("span").attr("class", "footer-label").child(Icons.of("chevron-left")).add("Previous"))
+                .child(Node.element("span").attr("class", "footer-title").add(page.title)));
+        } else {
+            nav.child(Node.element("span"));
+        }
+        if (after >= 0) {
+            DocPage* page = Site.page((u32)after);
+            nav.child(Node.element("a").attr("class", "footer-card footer-next").attr("href", page.url)
+                .child(Node.element("span").attr("class", "footer-label").add("Next").child(Icons.of("chevron-right")))
+                .child(Node.element("span").attr("class", "footer-title").add(page.title)));
+        }
+        return nav;
+    }
+
+    // The page at 'index' with the whole layout around it.
+    public static unsafe Node docs(i32 index) {
+        DocPage* page = Site.page((u32)index);
+        Markdown.reset();
+        Node body = Markdown.render(page.body);
+        Node article = Node.element("article").attr("class", "page");
+        if (page.section.length > 0) {
+            article.child(Node.element("p").attr("class", "breadcrumb").add(page.section));
+        }
+        article.child(Node.element("h1").attr("class", "page-title").add(page.title));
+        if (page.description.length > 0) {
+            article.child(Node.element("p").attr("class", "page-description").add(page.description));
+        }
+        article.child(Layout.actions(page));
+        article.child(Node.element("div").attr("class", "prose").child(body));
+        article.child(Layout.footer(index));
+        str title = Txt.cat3(page.title, " | ", Site.NAME);
+        str description = page.description;
+        slice<str> index_entries = Site.search_index();
+        return html!{
+            <div class="layout">
+                {Layout.theme_script()}
+                <title>{title}</title>
+                <meta name="description" content={description}/>
+                {Layout.navbar()}
+                <div class="sidebar-scrim" aria-hidden="true"></div>
+                {Layout.sidebar(index)}
+                <main class="main">
+                    {article}
+                    {Layout.toc()}
+                </main>
+                <SearchDialog index={index_entries}/>
+                <Enhance/>
+            </div>
+        };
+    }
+
+    // The landing page (HomeLayout): a short pitch and two links.
+    public static unsafe Node home() {
+        slice<str> index_entries = Site.search_index();
+        return html!{
+            <div class="home">
+                {Layout.theme_script()}
+                <title>Djinn Lang</title>
+                <meta name="description" content="A fast, memory-safe language with C-like syntax, LLVM backend, and seamless C/C++ interop."/>
+                <header class="home-nav">
+                    <a class="brand" href="/">{Layout.logo()}<span>Djinn Lang</span></a>
+                    <div class="home-nav-links">
+                        <a class="home-nav-link" href="/docs">Documentation</a>
+                        <SearchButton compact={true}/>
+                        {Layout.link_icon(Site.GITHUB, "github", "GitHub")}
+                        <ThemeToggle/>
+                    </div>
+                </header>
+                <section class="hero">
+                    <h1>Djinn Lang</h1>
+                    <p>A fast, memory-safe language with C-like syntax, LLVM backend, and seamless C/C++ interop.</p>
+                    <div class="hero-actions">
+                        <a class="button button-primary" href="/docs">Get Started</a>
+                        <a class="button" href="https://github.com/IDjinn/djinn" target="_blank" rel="noreferrer noopener">GitHub</a>
+                    </div>
+                </section>
+                <SearchDialog index={index_entries}/>
+                <Enhance/>
+            </div>
+        };
+    }
+
+    public static unsafe Node missing() {
+        return html!{
+            <div class="home">
+                <title>Not Found | Djinn Lang</title>
+                <section class="hero">
+                    <h1>404</h1>
+                    <p>This page could not be found.</p>
+                    <div class="hero-actions"><a class="button button-primary" href="/docs">Back to the docs</a></div>
+                </section>
+            </div>
+        };
+    }
+}

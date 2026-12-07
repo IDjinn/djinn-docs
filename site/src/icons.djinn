@@ -1,0 +1,86 @@
+import ui;
+import std::types;
+
+namespace docs;
+
+// The Lucide icons the layout uses (the set Fumadocs draws with), as inline SVG.
+struct Icons {
+    static unsafe Node svg() {
+        return Node.element("svg").attr("xmlns", "http://www.w3.org/2000/svg").attr("width", "24").attr("height", "24")
+            .attr("viewBox", "0 0 24 24").attr("fill", "none").attr("stroke", "currentColor").attr("stroke-width", "2")
+            .attr("stroke-linecap", "round").attr("stroke-linejoin", "round").attr("class", "icon").attr("aria-hidden", "true");
+    }
+
+    static unsafe Node path(str d) {
+        return Node.element("path").attr("d", d);
+    }
+
+    static unsafe Node circle(str cx, str cy, str r) {
+        return Node.element("circle").attr("cx", cx).attr("cy", cy).attr("r", r);
+    }
+
+    static unsafe Node rect(str x, str y, str w, str h, str rx) {
+        return Node.element("rect").attr("x", x).attr("y", y).attr("width", w).attr("height", h).attr("rx", rx);
+    }
+
+    public static unsafe Node of(str name) {
+        Node s = Icons.svg();
+        if (name == "search") {
+            s.child(Icons.circle("11", "11", "8")).child(Icons.path("m21 21-4.3-4.3"));
+        } else if (name == "sun") {
+            s.child(Icons.circle("12", "12", "4")).child(Icons.path("M12 2v2")).child(Icons.path("M12 20v2"))
+                .child(Icons.path("m4.93 4.93 1.41 1.41")).child(Icons.path("m17.66 17.66 1.41 1.41"))
+                .child(Icons.path("M2 12h2")).child(Icons.path("M20 12h2")).child(Icons.path("m6.34 17.66-1.41 1.41"))
+                .child(Icons.path("m19.07 4.93-1.41 1.41"));
+        } else if (name == "moon") {
+            s.child(Icons.path("M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"));
+        } else if (name == "chevron-down") {
+            s.child(Icons.path("m6 9 6 6 6-6"));
+        } else if (name == "chevron-right") {
+            s.child(Icons.path("m9 18 6-6-6-6"));
+        } else if (name == "chevron-left") {
+            s.child(Icons.path("m15 18-6-6 6-6"));
+        } else if (name == "copy") {
+            s.child(Icons.rect("8", "8", "14", "14", "2")).child(Icons.path("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"));
+        } else if (name == "check") {
+            s.child(Icons.path("M20 6 9 17l-5-5"));
+        } else if (name == "menu") {
+            s.child(Icons.path("M4 12h16")).child(Icons.path("M4 6h16")).child(Icons.path("M4 18h16"));
+        } else if (name == "x") {
+            s.child(Icons.path("M18 6 6 18")).child(Icons.path("m6 6 12 12"));
+        } else if (name == "external") {
+            s.child(Icons.path("M15 3h6v6")).child(Icons.path("M10 14 21 3"))
+                .child(Icons.path("M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"));
+        } else if (name == "text") {
+            s.child(Icons.path("M17 6.1H3")).child(Icons.path("M21 12.1H3")).child(Icons.path("M15.1 18H3"));
+        } else if (name == "link") {
+            s.child(Icons.path("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"))
+                .child(Icons.path("M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"));
+        } else if (name == "file") {
+            s.child(Icons.path("M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z")).child(Icons.path("M14 2v4a2 2 0 0 0 2 2h4"))
+                .child(Icons.path("M10 9H8")).child(Icons.path("M16 13H8")).child(Icons.path("M16 17H8"));
+        } else if (name == "hash") {
+            s.child(Icons.path("M4 9h16")).child(Icons.path("M4 15h16")).child(Icons.path("M10 3 8 21")).child(Icons.path("m16 3-2 18"));
+        } else if (name == "info") {
+            s.child(Icons.circle("12", "12", "10")).child(Icons.path("M12 16v-4")).child(Icons.path("M12 8h.01"));
+        } else if (name == "warn") {
+            s.child(Icons.path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"))
+                .child(Icons.path("M12 9v4")).child(Icons.path("M12 17h.01"));
+        } else if (name == "error") {
+            s.child(Icons.circle("12", "12", "10")).child(Icons.path("m15 9-6 6")).child(Icons.path("m9 9 6 6"));
+        } else if (name == "reset") {
+            s.child(Icons.path("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8")).child(Icons.path("M3 3v5h5"));
+        } else if (name == "play") {
+            s.child(Icons.path("M6 3 20 12 6 21Z"));
+        } else if (name == "code") {
+            s.child(Icons.path("m16 18 6-6-6-6")).child(Icons.path("m8 6-6 6 6 6"));
+        } else if (name == "eye") {
+            s.child(Icons.path("M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"))
+                .child(Icons.circle("12", "12", "3"));
+        } else if (name == "github") {
+            s.attr("fill", "currentColor").attr("stroke", "none");
+            s.child(Icons.path("M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"));
+        }
+        return s;
+    }
+}

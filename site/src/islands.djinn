@@ -1,0 +1,239 @@
+import ui;
+import std::types;
+import std::collections;
+
+namespace docs;
+
+// The interactive parts of the pages. Everything else is HTML the generator wrote; each of these is a [Client]
+// island, compiled to JavaScript with --target web and taken over by the browser when its load: says.
+
+struct Flag {
+    public static str of(bool on) {
+        if (on) {
+            return "true";
+        }
+        return "false";
+    }
+}
+
+// The page behaviours that need no state of their own (copy buttons, the active heading of the Toc).
+[Client(load: load)]
+struct Enhance {
+    public unsafe Node render() {
+        PageJs.enhance();
+        return html!{ <span class="enhance"></span> };
+    }
+}
+
+// The light / dark switch of the sidebar's footer. The choice is kept (Theme.toggle saves it) and every page opens
+// in it; the icons follow data-theme on the document (styles.css).
+[Client(load: load)]
+struct ThemeToggle {
+    public unsafe Node render() {
+        return html!{
+            <button class="theme-toggle" type="button" aria-label="Toggle Theme" on_click={() => Theme.toggle()}>
+                <span class="theme-light">{Icons.of("sun")}</span>
+                <span class="theme-dark">{Icons.of("moon")}</span>
+            </button>
+        };
+    }
+}
+
+// Opens the menu on a narrow screen (the sidebar slides over the page).
+[Client(load: idle)]
+struct MenuButton {
+    bool close;
+
+    public unsafe Node render() {
+        if (this.close) {
+            return html!{
+                <button class="icon-button menu-button" type="button" aria-label="Close Sidebar" on_click={() => PageJs.remove_root("data-sidebar-open")}>
+                    {Icons.of("x")}
+                </button>
+            };
+        }
+        return html!{
+            <button class="icon-button menu-button" type="button" aria-label="Open Sidebar" on_click={() => PageJs.toggle_root("data-sidebar-open")}>
+                {Icons.of("menu")}
+            </button>
+        };
+    }
+}
+
+// The search field of the sidebar (or the icon of the narrow header): it opens the search dialog.
+[Client(load: idle)]
+struct SearchButton {
+    bool compact;
+
+    public unsafe Node render() {
+        if (this.compact) {
+            return html!{
+                <button class="icon-button" type="button" aria-label="Open Search" on_click={() => PageJs.emit("docs-search")}>
+                    {Icons.of("search")}
+                </button>
+            };
+        }
+        return html!{
+            <button class="search-button" type="button" on_click={() => PageJs.emit("docs-search")}>
+                {Icons.of("search")}
+                <span class="search-label">Search</span>
+                <span class="search-keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+            </button>
+        };
+    }
+}
+
+// The search dialog: Ctrl+K (Command+K on a Mac) or a search button opens it, typing filters the pages and their
+// headings, the arrows choose and Enter goes. The index is the island's prop: "title\tsection\turl" per entry.
+[Client(load: idle)]
+struct SearchDialog {
+    slice<str> index;
+
+    static unsafe str field(str entry, i32 which) {
+        i32 first = Chars.find(entry, "\t", 0);
+        i32 second = Chars.find(entry, "\t", first + 1);
+        if (which == 0) {
+            return Chars.part(entry, 0, first);
+        }
+        if (which == 1) {
+            return Chars.part(entry, first + 1, second);
+        }
+        return Chars.part(entry, second + 1, Chars.count(entry));
+    }
+
+    // The entries whose title or section holds the query, pages first, at most 20.
+    static unsafe slice<str> filter(slice<str> index, str query) {
+        mut slice<str> found = Arrays.empty<str>();
+        if (Chars.count(query) == 0) {
+            return found;
+        }
+        str wanted = Chars.lower(query);
+        mut i32 kept = 0;
+        i32 total = Pick.count(index);
+        for (mut i32 pass = 0; pass < 2; pass = pass + 1) {
+            for (mut i32 i = 0; i < total && kept < 20; i = i + 1) {
+                str entry = Pick.nth(index, i);
+                bool heading = Chars.find(SearchDialog.field(entry, 2), "#", 0) >= 0;
+                if (heading != (pass == 1)) {
+                    continue;
+                }
+                str title = Chars.lower(SearchDialog.field(entry, 0));
+                str section = Chars.lower(SearchDialog.field(entry, 1));
+                if (Chars.find(title, wanted, 0) >= 0 || (!heading && Chars.find(section, wanted, 0) >= 0)) {
+                    found = Arrays.append<str>(found, entry);
+                    kept = kept + 1;
+                }
+            }
+        }
+        return found;
+    }
+
+    static unsafe void show(signal<bool> open) {
+        open.set(true);
+        PageJs.lock_scroll(true);
+        PageJs.focus_later(".search-input");
+    }
+
+    static unsafe void hide(signal<bool> open) {
+        open.set(false);
+        PageJs.lock_scroll(false);
+    }
+
+    static unsafe void key(signal<bool> open, signal<i32> active, memo<slice<str>> results) {
+        i32 key = Input.key();
+        i32 total = Pick.count(results.get());
+        if (key == Key.ESCAPE) {
+            SearchDialog.hide(open);
+            Input.prevent();
+        } else if (key == Key.DOWN && total > 0) {
+            active.set((active.peek() + 1) % total);
+            Input.prevent();
+        } else if (key == Key.UP && total > 0) {
+            active.set((active.peek() + total - 1) % total);
+            Input.prevent();
+        } else if (key == Key.ENTER && total > 0) {
+            PageJs.go(SearchDialog.field(Pick.nth(results.get(), active.peek()), 2));
+            SearchDialog.hide(open);
+            Input.prevent();
+        }
+    }
+
+    static unsafe str kind(str entry) {
+        if (Chars.find(SearchDialog.field(entry, 2), "#", 0) >= 0) {
+            return "heading";
+        }
+        return "page";
+    }
+
+    public unsafe Node render() {
+        signal<bool> open = state<bool>(false);
+        signal<str> query = state<str>("");
+        signal<i32> active = state<i32>(0);
+        slice<str> index = this.index;
+        memo<slice<str>> results = derived<slice<str>>(() => SearchDialog.filter(index, query.get()));
+        Hotkeys.on("Mod+K", "", () => SearchDialog.show(open));
+        PageJs.on_event("docs-search", () => SearchDialog.show(open));
+        return html!{
+            <div class="search" data-open={Flag.of(open.get())}>
+                <div class="search-overlay" on_click={() => SearchDialog.hide(open)}></div>
+                <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search">
+                    <div class="search-field">
+                        {Icons.of("search")}
+                        <input class="search-input" type="text" placeholder="Search" autocomplete="off" spellcheck="false"
+                               bind:value={query} on_input={() => active.set(0)}
+                               on_keydown={() => SearchDialog.key(open, active, results)}/>
+                        <button class="search-close" type="button" on_click={() => SearchDialog.hide(open)}>Esc</button>
+                    </div>
+                    {if (Pick.count(results.get()) > 0) {
+                        <div class="search-results" role="listbox">
+                            {for (i32 i in 0..Pick.count(results.get())) {
+                                <a class="search-result" href={SearchDialog.field(Pick.nth(results.get(), i), 2)}
+                                   data-kind={SearchDialog.kind(Pick.nth(results.get(), i))}
+                                   data-active={Flag.of(active.get() == i)} on_click={() => SearchDialog.hide(open)}>
+                                    <span class="search-result-title">{SearchDialog.field(Pick.nth(results.get(), i), 0)}</span>
+                                    <span class="search-result-section">{SearchDialog.field(Pick.nth(results.get(), i), 1)}</span>
+                                </a>
+                            }}
+                        </div>
+                    } else if (Chars.count(query.get()) > 0) {
+                        <p class="search-empty">No results found</p>
+                    }}
+                </div>
+            </div>
+        };
+    }
+}
+
+// A code block the reader can edit: the text area sits on top of the highlighted copy of what it holds, so the
+// colors follow every key. Reset puts the example back.
+[Client(load: visible)]
+struct CodeEditor {
+    str code;
+    str lang;
+
+    public unsafe Node render() {
+        signal<str> source = state<str>(this.code);
+        str original = this.code;
+        str lang = this.lang;
+        return html!{
+            <div class="code-block editor" data-code="true">
+                <div class="code-title">
+                    <span class="editor-label">{Icons.of("code")} Editable example</span>
+                    <span class="editor-actions">
+                        <button class="code-action" type="button" aria-label="Reset" title="Reset" on_click={() => source.set(original)}>
+                            {Icons.of("reset")}
+                        </button>
+                        <button class="code-action code-copy" type="button" aria-label="Copy Text" title="Copy" data-copy="true">
+                            {Icons.of("copy")}{Icons.of("check")}
+                        </button>
+                    </span>
+                </div>
+                <div class="editor-area">
+                    <pre class="editor-highlight" aria-hidden="true">{Highlight.code(source.get(), lang)}</pre>
+                    <textarea class="editor-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code"
+                              bind:value={source}>{original}</textarea>
+                </div>
+            </div>
+        };
+    }
+}

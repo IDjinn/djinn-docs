@@ -1,0 +1,33 @@
+import ui;
+import std::types;
+
+namespace docs;
+
+unsafe static mut bool styles_added = false;
+
+// The documentation site. Built natively, it is the generator: `docs-site --out out` writes every page reachable
+// from "/" as static HTML (plus the raw Markdown and llms.txt), `docs-site --serve 3000` serves it while writing.
+// The interactive parts are [Client] islands (islands.djinn), compiled to JavaScript with --target web.
+[Application(render: static)]
+struct DocsSite {
+    public unsafe Node render() {
+        if (!styles_added) {
+            styles_added = true;
+            Styles.add(Files.read("site/styles.css"));
+        }
+        // --page <path> prints one page (the build writes 404.html with it)
+        mut str path = Router.peek();
+        str forced = Site.argument("--page");
+        if (forced.length > 0) {
+            path = forced;
+        }
+        if (path == "/" || path.length == 0) {
+            return Layout.home();
+        }
+        i32 page = Site.find(path);
+        if (page < 0) {
+            return Layout.missing();
+        }
+        return Layout.docs(page);
+    }
+}

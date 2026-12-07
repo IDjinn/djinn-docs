@@ -1,0 +1,45 @@
+import ui;
+import std::types;
+import std::collections;
+
+namespace docs;
+
+extern "JS" {
+    // What the islands ask of the page that is not part of the UI library: navigation, a few events between islands,
+    // and the small behaviours of the server's HTML (copy buttons, the active heading of the Toc).
+    struct PageJs {
+        [Js("(location.href = $0)")]
+        public static void go(str url);
+
+        [Js("document.dispatchEvent(new Event($0))")]
+        public static void emit(str name);
+
+        [Js("$onDocument($0, $1)")]
+        public static void on_event(str name, fn() -> void handler);
+
+        [Js("document.documentElement.toggleAttribute($0)")]
+        public static void toggle_root(str attribute);
+
+        [Js("document.documentElement.removeAttribute($0)")]
+        public static void remove_root(str attribute);
+
+        [Js("setTimeout(() => { const e = document.querySelector($0); if (e) { e.focus(); if (e.select) e.select(); } }, 30)")]
+        public static void focus_later(str selector);
+
+        [Js("(document.documentElement.style.overflow = $0 ? 'hidden' : '')")]
+        public static void lock_scroll(bool on);
+
+        // Copy buttons ([data-copy] copies the <pre> of its block, [data-copy-url] the text at a URL), the heading
+        // the reader is at in "On this page", and closing the mobile menu when a link in it is followed.
+        [Js("(() => { if (window.$docs) return; window.$docs = true; const done = (b) => { b.dataset.copied = 'true'; setTimeout(() => { delete b.dataset.copied; }, 1500); }; const copy = (x) => (navigator.clipboard ? navigator.clipboard.writeText(x) : Promise.reject()).catch(() => { const a = document.createElement('textarea'); a.value = x; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); if (!ok) throw new Error('copy'); }); document.addEventListener('click', (e) => { const t = e.target; if (!t || !t.closest) return; const c = t.closest('[data-copy]'); if (c) { const box = c.closest('[data-code]'); const src = box && (box.querySelector('textarea') || box.querySelector('pre')); if (src) copy(src.value !== undefined ? src.value : src.innerText).then(() => done(c)); return; } const u = t.closest('[data-copy-url]'); if (u) { fetch(u.dataset.copyUrl).then((r) => r.text()).then((x) => copy(x)).then(() => done(u)); return; } if (t.closest('#sidebar a') || t.closest('.sidebar-scrim')) document.documentElement.removeAttribute('data-sidebar-open'); }); const links = [...document.querySelectorAll('#toc a[href^=\"#\"]')]; if (links.length === 0) return; const heads = links.map((a) => document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)))); let frame = 0; const spy = () => { frame = 0; let at = 0; heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < 120) at = i; }); if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = links.length - 1; links.forEach((a, i) => { a.dataset.active = i === at ? 'true' : 'false'; }); }; addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(spy); }, { passive: true }); spy(); })()")]
+        public static void enhance();
+    }
+
+    struct Pick {
+        [Js("($0[$1] ?? \"\")")]
+        public static str nth(slice<str> items, i32 index);
+
+        [Js("$0.length")]
+        public static i32 count(slice<str> items);
+    }
+}

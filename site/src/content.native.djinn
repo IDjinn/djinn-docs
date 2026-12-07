@@ -1,0 +1,368 @@
+import ui;
+import std::types;
+import std::libc;
+import std::sys;
+import std::collections;
+
+namespace docs;
+
+unsafe static mut ptr site_state = null;
+
+// One page of content/docs.
+struct mut DocPage {
+    str url;          // "/docs/basics/functions"
+    str file;         // "content/docs/basics/functions.md"
+    str title;
+    str description;
+    str body;         // the Markdown after the frontmatter
+    str section;      // the folder's title, for the breadcrumb ("" at the top)
+}
+
+// The sidebar as a flat list: a separator, a page, or the start and end of a folder.
+struct mut TreeItem {
+    i32 kind;
+    str label;
+    i32 page;
+    i32 depth;
+}
+
+struct TreeKind {
+    const i32 SEPARATOR = 0;
+    const i32 PAGE = 1;
+    const i32 OPEN = 2;
+    const i32 CLOSE = 3;
+}
+
+struct mut SiteState {
+    DocPage* pages;
+    u32 page_count;
+    u32 page_capacity;
+    TreeItem* tree;
+    u32 tree_count;
+    u32 tree_capacity;
+    str out;
+}
+
+// Everything the site is made of, read once from content/docs (meta.json gives the order, as in Fumadocs).
+struct Site {
+    public const str NAME = "Djinn Lang";
+    public const str ORIGIN = "https://djinn-docs.vercel.app";
+    public const str GITHUB = "https://github.com/IDjinn/djinn";
+    public const str SOURCE = "https://github.com/IDjinn/djinn-docs/blob/main/";
+    public const str ROOT = "content/docs";
+
+    public static unsafe SiteState* get() {
+        if (site_state == null) {
+            SiteState* made = (SiteState*)__djinn_alloc_zeroed((size_long)sizeof(SiteState));
+            site_state = (ptr)made;
+            made.out = Site.argument("--out");
+            Site.walk(made, Site.ROOT, "/docs", 0, "");
+            if (made.out.length > 0) {
+                Site.write_markdown(made);
+            }
+        }
+        return (SiteState*)site_state;
+    }
+
+    // The value after 'name' on the command line, or "".
+    public static unsafe str argument(str name) {
+        Arguments arguments = Arguments.all();
+        for (mut i32 i = 1; i + 1 < arguments.length(); i = i + 1) {
+            i8* key = switch arguments.get(i) { Value text -> text.data, Empty -> (i8*)"" };
+            i8* value = switch arguments.get(i + 1) { Value text -> text.data, Empty -> (i8*)"" };
+            str key_text = { .data = key, .length = (size)strlen(key) };
+            if (key_text == name) {
+                str found = { .data = value, .length = (size)strlen(value) };
+                return found;
+            }
+        }
+        return "";
+    }
+
+    public static unsafe u32 count() {
+        return Site.get().page_count;
+    }
+
+    public static unsafe DocPage* page(u32 index) {
+        return &Site.get().pages[index];
+    }
+
+    // The page at a path ("/docs/x", with or without a trailing slash), or -1.
+    public static unsafe i32 find(str path) {
+        mut str wanted = path;
+        if (wanted.length > 1 && Chars.at(wanted, (i32)wanted.length - 1) == 47) {
+            wanted = Chars.part(wanted, 0, (i32)wanted.length - 1);
+        }
+        SiteState* s = Site.get();
+        for (mut u32 i = 0; i < s.page_count; i = i + 1) {
+            if (s.pages[i].url == wanted) {
+                return (i32)i;
+            }
+        }
+        return -1;
+    }
+
+    public static unsafe u32 tree_count() {
+        return Site.get().tree_count;
+    }
+
+    public static unsafe TreeItem* item(u32 index) {
+        return &Site.get().tree[index];
+    }
+
+    // The page before and after 'page' in the sidebar's order, or -1.
+    public static unsafe i32 neighbour(i32 page, i32 step) {
+        SiteState* s = Site.get();
+        mut i32 previous = -1;
+        mut bool found = false;
+        for (mut u32 i = 0; i < s.tree_count; i = i + 1) {
+            TreeItem* item = &s.tree[i];
+            if (item.kind != TreeKind.PAGE) {
+                continue;
+            }
+            if (found) {
+                return item.page;
+            }
+            if (item.page == page) {
+                if (step < 0) {
+                    return previous;
+                }
+                found = true;
+            }
+            previous = item.page;
+        }
+        return -1;
+    }
+
+    static unsafe void add_item(SiteState* s, i32 kind, str label, i32 page, i32 depth) {
+        if (s.tree_count == s.tree_capacity) {
+            u32 grown = s.tree_capacity * 2 + 16;
+            s.tree = (TreeItem*)__djinn_realloc((void*)s.tree, (size_long)(grown * (u32)sizeof(TreeItem)));
+            s.tree_capacity = grown;
+        }
+        TreeItem made = { .kind = kind, .label = label, .page = page, .depth = depth };
+        s.tree[s.tree_count] = made;
+        s.tree_count = s.tree_count + 1;
+    }
+
+    static unsafe i32 add_page(SiteState* s, str file, str url, str section) {
+        str raw = Files.read(file);
+        if (raw.length == 0) {
+            printf("docs: cannot read %.*s\n", (i32)file.length, file.data);
+            return -1;
+        }
+        if (s.page_count == s.page_capacity) {
+            u32 grown = s.page_capacity * 2 + 16;
+            s.pages = (DocPage*)__djinn_realloc((void*)s.pages, (size_long)(grown * (u32)sizeof(DocPage)));
+            s.page_capacity = grown;
+        }
+        str text = Txt.replace(raw, "\r", "");
+        mut str title = "";
+        mut str description = "";
+        mut str body = text;
+        if (Txt.starts(text, "---\n")) {
+            i32 end = Chars.find(text, "\n---", 3);
+            if (end > 0) {
+                mut Strs lines = Txt.lines(Chars.part(text, 4, end));
+                for (mut u32 i = 0; i < lines.count; i = i + 1) {
+                    str line = lines.at(i);
+                    i32 colon = Chars.find(line, ":", 0);
+                    if (colon < 0) {
+                        continue;
+                    }
+                    str key = Txt.trim(Chars.part(line, 0, colon));
+                    str value = Site.unquote(Txt.trim(Chars.part(line, colon + 1, (i32)line.length)));
+                    if (key == "title") {
+                        title = value;
+                    } else if (key == "description") {
+                        description = value;
+                    }
+                }
+                mut i32 after = end + 4;
+                while (after < (i32)text.length && Chars.at(text, after) != 10) {
+                    after = after + 1;
+                }
+                body = Chars.part(text, after, (i32)text.length);
+            }
+        }
+        DocPage made = { .url = url, .file = file, .title = title, .description = description, .body = body, .section = section };
+        s.pages[s.page_count] = made;
+        s.page_count = s.page_count + 1;
+        return (i32)s.page_count - 1;
+    }
+
+    static unsafe str unquote(str value) {
+        if (value.length >= 2 && (Chars.at(value, 0) == 34 || Chars.at(value, 0) == 39) && Chars.at(value, (i32)value.length - 1) == Chars.at(value, 0)) {
+            return Chars.part(value, 1, (i32)value.length - 1);
+        }
+        return value;
+    }
+
+    static unsafe void walk(SiteState* s, str dir, str url, i32 depth, str section) {
+        str meta = Files.read(Txt.cat(dir, "/meta.json"));
+        mut Strs names = Meta.pages(meta);
+        for (mut u32 i = 0; i < names.count; i = i + 1) {
+            str name = names.at(i);
+            if (Txt.starts(name, "---") && Txt.ends(name, "---") && name.length >= 6) {
+                Site.add_item(s, TreeKind.SEPARATOR, Chars.part(name, 3, (i32)name.length - 3), -1, depth);
+            } else if (name == "index") {
+                i32 page = Site.add_page(s, Txt.cat(dir, "/index.md"), url, section);
+                if (page >= 0) {
+                    Site.add_item(s, TreeKind.PAGE, s.pages[page].title, page, depth);
+                }
+            } else if (Files.exists(Txt.cat3(dir, "/", Txt.cat(name, ".md")))) {
+                i32 page = Site.add_page(s, Txt.cat3(dir, "/", Txt.cat(name, ".md")), Txt.cat3(url, "/", name), section);
+                if (page >= 0) {
+                    Site.add_item(s, TreeKind.PAGE, s.pages[page].title, page, depth);
+                }
+            } else {
+                str folder = Txt.cat3(dir, "/", name);
+                mut str title = Meta.title(Files.read(Txt.cat(folder, "/meta.json")));
+                if (title.length == 0) {
+                    title = name;
+                }
+                Site.add_item(s, TreeKind.OPEN, title, -1, depth);
+                Site.walk(s, folder, Txt.cat3(url, "/", name), depth + 1, title);
+                Site.add_item(s, TreeKind.CLOSE, title, -1, depth);
+            }
+        }
+    }
+
+    // The raw pages next to the HTML (/docs/x.md, which "Copy Markdown" fetches) and llms.txt / llms-full.txt.
+    static unsafe void write_markdown(SiteState* s) {
+        mut TextBuffer index = TextBuffer.create();
+        index.append("# Djinn Lang\n\n> A fast, memory-safe programming language with C-like syntax, LLVM backend, and seamless C/C++ interop.\n\n");
+        index.append("## Full Documentation\n\n- [Complete Docs (llms-full.txt)](");
+        index.append(Site.ORIGIN);
+        index.append("/llms-full.txt): All documentation pages concatenated into a single file for LLM context.\n");
+        mut TextBuffer full = TextBuffer.create();
+        for (mut u32 t = 0; t < s.tree_count; t = t + 1) {
+            TreeItem* item = &s.tree[t];
+            if (item.kind == TreeKind.OPEN && item.depth == 0) {
+                index.append("\n## ");
+                index.append(item.label);
+                index.append("\n\n");
+            } else if (item.kind == TreeKind.SEPARATOR && item.depth == 0) {
+                index.append("\n## ");
+                index.append(item.label);
+                index.append("\n\n");
+            }
+            if (item.kind != TreeKind.PAGE) {
+                continue;
+            }
+            DocPage* page = &s.pages[item.page];
+            str markdown = Txt.cat3(Txt.cat3("# ", page.title, "\n\n"), Txt.trim(page.body), "\n");
+            Files.write(Txt.cat3(s.out, page.url, ".md"), markdown);
+            full.append(markdown);
+            full.append("\n");
+            index.append("- [");
+            index.append(page.title);
+            index.append("](");
+            index.append(Site.ORIGIN);
+            index.append(page.url);
+            index.append(".md)");
+            if (page.description.length > 0) {
+                index.append(": ");
+                index.append(page.description);
+            }
+            index.append("\n");
+        }
+        Files.write(Txt.cat(s.out, "/llms.txt"), Txt.own(index));
+        Files.write(Txt.cat(s.out, "/llms-full.txt"), Txt.own(full));
+    }
+
+    // The search index the dialog filters: "title\tsection\turl" per page and per h2/h3 of it.
+    public static unsafe slice<str> search_index() {
+        mut Strs entries = Strs.create();
+        SiteState* s = Site.get();
+        for (mut u32 i = 0; i < s.page_count; i = i + 1) {
+            DocPage* page = &s.pages[i];
+            mut str section = page.section;
+            if (section.length == 0) {
+                section = "Docs";
+            }
+            entries.add(Txt.cat3(Txt.cat3(page.title, "\t", section), "\t", page.url));
+            mut Strs lines = Txt.lines(page.body);
+            mut bool fenced = false;
+            mut Strs seen = Strs.create();
+            for (mut u32 k = 0; k < lines.count; k = k + 1) {
+                str t = Txt.trim(lines.at(k));
+                if (Txt.starts(t, "```") || Txt.starts(t, "~~~")) {
+                    fenced = !fenced;
+                    continue;
+                }
+                if (fenced || !(Txt.starts(t, "## ") || Txt.starts(t, "### "))) {
+                    continue;
+                }
+                mut i32 from = 0;
+                while (Chars.at(t, from) == 35) {
+                    from = from + 1;
+                }
+                str heading = Inline.plain(Txt.trim(Chars.part(t, from, (i32)t.length)));
+                mut str id = Markdown.slug(heading);
+                mut i64 n = 1;
+                str base = id;
+                while (seen.has(id)) {
+                    mut TextBuffer b = TextBuffer.create();
+                    b.append(base);
+                    b.append("-");
+                    b.append_number(n);
+                    id = Txt.own(b);
+                    n = n + 1;
+                }
+                seen.add(id);
+                entries.add(Txt.cat3(Txt.cat3(heading, "\t", page.title), "\t", Txt.cat3(page.url, "#", id)));
+            }
+        }
+        slice<str> made = { .data = entries.items, .length = (size)entries.count };
+        return made;
+    }
+}
+
+// The two fields of meta.json the site reads.
+struct Meta {
+    static unsafe i32 string_end(str json, i32 from) {
+        mut i32 i = from;
+        while (i < (i32)json.length && Chars.at(json, i) != 34) {
+            if (Chars.at(json, i) == 92) {
+                i = i + 1;
+            }
+            i = i + 1;
+        }
+        return i;
+    }
+
+    public static unsafe str title(str json) {
+        i32 key = Chars.find(json, "\"title\"", 0);
+        if (key < 0) {
+            return "";
+        }
+        i32 open = Chars.find(json, "\"", key + 7);
+        if (open < 0) {
+            return "";
+        }
+        return Chars.part(json, open + 1, Meta.string_end(json, open + 1));
+    }
+
+    public static unsafe Strs pages(str json) {
+        mut Strs out = Strs.create();
+        i32 key = Chars.find(json, "\"pages\"", 0);
+        if (key < 0) {
+            return out;
+        }
+        mut i32 i = Chars.find(json, "[", key);
+        if (i < 0) {
+            return out;
+        }
+        while (i < (i32)json.length && Chars.at(json, i) != 93) {
+            if (Chars.at(json, i) == 34) {
+                i32 end = Meta.string_end(json, i + 1);
+                out.add(Chars.part(json, i + 1, end));
+                i = end + 1;
+            } else {
+                i = i + 1;
+            }
+        }
+        return out;
+    }
+}

@@ -1,0 +1,84 @@
+# Builds the site with djinnc and publishes out/ to Vercel.
+#
+# Vercel cannot build it itself: djinnc needs clang and LLVM 21 to link the generator, which its build image lacks.
+# So the site is built here and uploaded already built (Vercel's Build Output API, `vercel deploy --prebuilt`).
+#
+# Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID (from .vercel/project.json after `vercel link`).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DJINN_VERSION: v0.9.0
+  LLVM_VERSION: "21"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang and LLVM
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_VERSION} main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-${LLVM_VERSION} lld-${LLVM_VERSION} libllvm${LLVM_VERSION}
+          sudo ln -sf /usr/bin/clang-${LLVM_VERSION} /usr/local/bin/clang
+          sudo ln -sf /usr/bin/ld.lld-${LLVM_VERSION} /usr/local/bin/ld.lld
+
+      - name: Install djinnc
+        run: |
+          curl -fsSL "https://github.com/IDjinn/djinn/releases/download/${DJINN_VERSION}/install.sh" -o install.sh
+          DJINN_REPO=IDjinn/djinn sh install.sh --version "${DJINN_VERSION}" --ui -y --no-auto-update --no-path --no-extension
+          echo "$HOME/.djinn/current/bin" >> "$GITHUB_PATH"
+
+      - name: Build the site
+        run: bash site/build.sh --release
+
+      - name: Prepare the Vercel output
+        run: |
+          mkdir -p .vercel/output
+          cp -r out .vercel/output/static
+          cat > .vercel/output/config.json <<'EOF'
+          {
+            "version": 3,
+            "routes": [
+              { "handle": "filesystem" },
+              { "src": "/.*", "status": 404, "dest": "/404.html" }
+            ]
+          }
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: .vercel/output
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: .vercel/output
+
+      - name: Deploy
+        run: |
+          prod=""
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then prod="--prod"; fi
+          npx --yes vercel@latest deploy --prebuilt $prod --token "${{ secrets.VERCEL_TOKEN }}"

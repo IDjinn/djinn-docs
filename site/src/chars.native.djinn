@@ -1,0 +1,56 @@
+import std::types;
+import std::libc;
+import ui;
+
+namespace docs;
+
+// Text access shared by the generator and the islands: bytes natively, UTF-16 code units on the web (chars.web.djinn).
+// The scanners only look at ASCII, so both give the same tokens.
+struct Chars {
+    public static unsafe i32 at(str text, i32 index) {
+        if (index < 0 || index >= (i32)text.length) {
+            return 0;
+        }
+        return (i32)(u8)text.data[index];
+    }
+
+    public static i32 count(str text) {
+        return (i32)text.length;
+    }
+
+    public static unsafe str part(str text, i32 start, i32 end) {
+        str view = { .data = text.data + start, .length = (size)(end - start) };
+        return view;
+    }
+
+    public static unsafe str lower(str text) {
+        i8* made = Texts.copy(text.data, (u32)text.length);
+        for (mut u32 i = 0; i < (u32)text.length; i = i + 1) {
+            if (made[i] >= (i8)65 && made[i] <= (i8)90) {
+                made[i] = made[i] + (i8)32;
+            }
+        }
+        str view = { .data = made, .length = text.length };
+        return view;
+    }
+
+    public static unsafe i32 find(str text, str needle, i32 from) {
+        i32 n = (i32)text.length;
+        i32 m = (i32)needle.length;
+        for (mut i32 i = from; i + m <= n; i = i + 1) {
+            str here = { .data = text.data + i, .length = needle.length };
+            if (here == needle) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public static unsafe str join(str left, str right) {
+        mut TextBuffer out = TextBuffer.create();
+        out.append(left);
+        out.append(right);
+        str view = { .data = out.data, .length = (size)out.length };
+        return view;
+    }
+}

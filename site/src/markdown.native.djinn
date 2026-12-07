@@ -1,0 +1,1019 @@
+import ui;
+import std::types;
+import std::libc;
+
+namespace docs;
+
+unsafe static mut ptr toc_state = null;
+unsafe static mut i32 example_counter = 0;
+unsafe static mut ptr used_ids = null;
+
+// The headings of the page being rendered, for "On this page".
+struct mut Toc {
+    mut Strs texts;
+    mut Strs ids;
+    mut Strs levels;
+}
+
+// The ids already given on the page.
+struct Used {
+    static unsafe Strs* list() {
+        if (used_ids == null) {
+            Strs* made = (Strs*)__djinn_alloc_zeroed((size_long)sizeof(Strs));
+            used_ids = (ptr)made;
+        }
+        return (Strs*)used_ids;
+    }
+
+    public static unsafe void clear() {
+        Strs* list = Used.list();
+        list.count = 0;
+    }
+
+    public static unsafe void add(str id) {
+        Used.list().add(id);
+    }
+
+    public static unsafe bool has(str id) {
+        return Used.list().has(id);
+    }
+}
+
+// Markdown (CommonMark with GFM tables, plus the components the docs use: Cards, Card, Callout, Example) to the
+// retained tree. Headings get the ids GitHub's slugger gives them; h2 and h3 go to the page's Toc.
+struct Markdown {
+    public static unsafe Toc* toc() {
+        if (toc_state == null) {
+            Markdown.reset();
+        }
+        return (Toc*)toc_state;
+    }
+
+    public static unsafe void reset() {
+        Toc* made = (Toc*)__djinn_alloc_zeroed((size_long)sizeof(Toc));
+        made.texts = Strs.create();
+        made.ids = Strs.create();
+        made.levels = Strs.create();
+        toc_state = (ptr)made;
+        example_counter = 0;
+        Used.clear();
+    }
+
+    public static unsafe Node render(str source) {
+        Node out = Node.fragment();
+        mut Strs lines = Txt.lines(source);
+        Markdown.blocks(out, &lines, false);
+        return out;
+    }
+
+    // ---- blocks ---------------------------------------------------------------------------------------------------
+
+    static unsafe bool is_fence(str line) {
+        str t = Txt.trim(line);
+        return Txt.starts(t, "```") || Txt.starts(t, "~~~");
+    }
+
+    static unsafe i32 heading_level(str line) {
+        str t = Txt.trim(line);
+        mut i32 level = 0;
+        while (level < (i32)t.length && Chars.at(t, level) == 35) {
+            level = level + 1;
+        }
+        if (level == 0 || level > 6) {
+            return 0;
+        }
+        if (level < (i32)t.length && Chars.at(t, level) != 32) {
+            return 0;
+        }
+        return level;
+    }
+
+    static unsafe bool is_rule(str line) {
+        str t = Txt.trim(line);
+        if (t.length < 3) {
+            return false;
+        }
+        i32 c = Chars.at(t, 0);
+        if (c != 45 && c != 42 && c != 95) {
+            return false;
+        }
+        for (mut i32 i = 0; i < (i32)t.length; i = i + 1) {
+            if (Chars.at(t, i) != c && Chars.at(t, i) != 32) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The width of a list marker at the start of the (trimmed) line, with the space after it; 0 when there is none.
+    static unsafe i32 marker(str t) {
+        if (t.length >= 2 && (Chars.at(t, 0) == 45 || Chars.at(t, 0) == 42 || Chars.at(t, 0) == 43) && Chars.at(t, 1) == 32) {
+            return 2;
+        }
+        mut i32 i = 0;
+        while (i < (i32)t.length && i < 9 && Chars.at(t, i) >= 48 && Chars.at(t, i) <= 57) {
+            i = i + 1;
+        }
+        if (i > 0 && i + 1 < (i32)t.length && (Chars.at(t, i) == 46 || Chars.at(t, i) == 41) && Chars.at(t, i + 1) == 32) {
+            return i + 2;
+        }
+        return 0;
+    }
+
+    static unsafe bool ordered(str t) {
+        return Chars.at(t, 0) >= 48 && Chars.at(t, 0) <= 57;
+    }
+
+    static unsafe bool is_table_separator(str line) {
+        str t = Txt.trim(line);
+        if (t.length < 3 || Chars.find(t, "-", 0) < 0) {
+            return false;
+        }
+        for (mut i32 i = 0; i < (i32)t.length; i = i + 1) {
+            i32 c = Chars.at(t, i);
+            if (c != 124 && c != 45 && c != 58 && c != 32) {
+                return false;
+            }
+        }
+        return Chars.find(t, "|", 0) >= 0;
+    }
+
+    static unsafe bool is_component(str line) {
+        str t = Txt.trim(line);
+        return Txt.starts(t, "<Cards") || Txt.starts(t, "<Card ") || Txt.starts(t, "<Callout") || Txt.starts(t, "<Example");
+    }
+
+    // A line that ends a paragraph.
+    static unsafe bool interrupts(Strs* lines, u32 i) {
+        str line = lines.at(i);
+        str t = Txt.trim(line);
+        if (t.length == 0) {
+            return true;
+        }
+        if (Markdown.is_fence(line) || Markdown.heading_level(line) > 0 || Chars.at(t, 0) == 62 || Markdown.is_component(line)) {
+            return true;
+        }
+        if (Markdown.marker(t) > 0 && (!Markdown.ordered(t) || Txt.starts(t, "1"))) {
+            return true;
+        }
+        return Chars.at(t, 0) == 124 && i + 1 < lines.count && Markdown.is_table_separator(lines.at(i + 1));
+    }
+
+    public static unsafe void blocks(Node out, Strs* lines, bool tight) {
+        mut u32 i = 0;
+        while (i < lines.count) {
+            str line = lines.at(i);
+            str t = Txt.trim(line);
+            if (t.length == 0) {
+                i = i + 1;
+            } else if (Markdown.is_fence(line)) {
+                i = Markdown.fence(out, lines, i);
+            } else if (Markdown.heading_level(line) > 0) {
+                Markdown.heading(out, t, Markdown.heading_level(line));
+                i = i + 1;
+            } else if (Markdown.is_rule(line) && Markdown.marker(t) == 0) {
+                out.child(Node.element("hr"));
+                i = i + 1;
+            } else if (Chars.at(t, 0) == 62) {
+                i = Markdown.quote(out, lines, i);
+            } else if (Markdown.is_component(line)) {
+                i = Markdown.component(out, lines, i);
+            } else if (Chars.at(t, 0) == 124 && i + 1 < lines.count && Markdown.is_table_separator(lines.at(i + 1))) {
+                i = Markdown.table(out, lines, i);
+            } else if (Markdown.marker(t) > 0) {
+                i = Markdown.list(out, lines, i);
+            } else {
+                mut u32 j = i + 1;
+                while (j < lines.count && !Markdown.interrupts(lines, j)) {
+                    j = j + 1;
+                }
+                mut Strs parts = Strs.create();
+                for (mut u32 k = i; k < j; k = k + 1) {
+                    parts.add(Txt.trim(lines.at(k)));
+                }
+                str text = Txt.join(&parts, 0, parts.count, "\n");
+                if (tight) {
+                    Inline.render(out, text);
+                } else {
+                    Node p = Node.element("p");
+                    Inline.render(p, text);
+                    out.child(p);
+                }
+                i = j;
+            }
+        }
+    }
+
+    static unsafe u32 fence(Node out, Strs* lines, u32 start) {
+        str first = lines.at(start);
+        i32 indent = Txt.indent(first);
+        str t = Txt.trim(first);
+        i32 c = Chars.at(t, 0);
+        mut i32 run = 0;
+        while (run < (i32)t.length && Chars.at(t, run) == c) {
+            run = run + 1;
+        }
+        str info = Txt.trim(Chars.part(t, run, (i32)t.length));
+        mut i32 space = 0;
+        while (space < (i32)info.length && Chars.at(info, space) != 32) {
+            space = space + 1;
+        }
+        str lang = Chars.part(info, 0, space);
+        str meta = Txt.trim(Chars.part(info, space, (i32)info.length));
+        mut Strs body = Strs.create();
+        mut u32 i = start + 1;
+        while (i < lines.count) {
+            str line = lines.at(i);
+            str lt = Txt.trim(line);
+            if (lt.length > 0 && Chars.at(lt, 0) == c) {
+                mut i32 k = 0;
+                while (k < (i32)lt.length && Chars.at(lt, k) == c) {
+                    k = k + 1;
+                }
+                if (k >= run && Txt.trim(Chars.part(lt, k, (i32)lt.length)).length == 0) {
+                    break;
+                }
+            }
+            body.add(Txt.dedent(line, indent));
+            i = i + 1;
+        }
+        str code = Txt.join(&body, 0, body.count, "\n");
+        out.child(CodeBlocks.render(code, lang, meta));
+        return i + 1;
+    }
+
+    static unsafe void heading(Node out, str t, i32 level) {
+        mut i32 i = level;
+        while (i < (i32)t.length && Chars.at(t, i) == 32) {
+            i = i + 1;
+        }
+        mut str text = Chars.part(t, i, (i32)t.length);
+        mut i32 end = (i32)text.length;
+        while (end > 0 && Chars.at(text, end - 1) == 35) {
+            end = end - 1;
+        }
+        if (end < (i32)text.length && (end == 0 || Chars.at(text, end - 1) == 32)) {
+            text = Txt.trim(Chars.part(text, 0, end));
+        }
+        str plain = Inline.plain(text);
+        str id = Markdown.unique(Markdown.slug(plain));
+        mut TextBuffer tag = TextBuffer.create();
+        tag.append("h");
+        tag.append_number((i64)level);
+        Node h = Node.element(Txt.own(tag)).attr("id", id).attr("class", "heading");
+        if (level == 1) {
+            Inline.render(h, text);
+        } else {
+            Node anchor = Node.element("a").attr("href", Txt.cat("#", id)).attr("class", "heading-anchor");
+            Inline.render(anchor, text);
+            anchor.child(Icons.of("link"));
+            h.child(anchor);
+        }
+        out.child(h);
+        if (level == 2 || level == 3) {
+            Toc* toc = Markdown.toc();
+            toc.texts.add(plain);
+            toc.ids.add(id);
+            if (level == 2) {
+                toc.levels.add("2");
+            } else {
+                toc.levels.add("3");
+            }
+        }
+    }
+
+    // GitHub's slugger: lower case, letters, digits, '-' and '_' kept, a space becomes '-', the rest is dropped.
+    public static unsafe str slug(str text) {
+        mut TextBuffer out = TextBuffer.create();
+        for (mut i32 i = 0; i < (i32)text.length; i = i + 1) {
+            i32 c = Chars.at(text, i);
+            if (c >= 65 && c <= 90) {
+                out.append_byte((i8)(c + 32));
+            } else if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c >= 128) {
+                out.append_byte((i8)c);
+            } else if (c == 32) {
+                out.append_byte((i8)45);
+            }
+        }
+        return Txt.own(out);
+    }
+
+    static unsafe str unique(str slug) {
+        mut str id = slug;
+        mut i64 n = 1;
+        while (Used.has(id)) {
+            mut TextBuffer out = TextBuffer.create();
+            out.append(slug);
+            out.append("-");
+            out.append_number(n);
+            id = Txt.own(out);
+            n = n + 1;
+        }
+        Used.add(id);
+        return id;
+    }
+
+    static unsafe u32 quote(Node out, Strs* lines, u32 start) {
+        mut Strs inner = Strs.create();
+        mut u32 i = start;
+        while (i < lines.count) {
+            str t = Txt.trim(lines.at(i));
+            if (t.length == 0 || Chars.at(t, 0) != 62) {
+                break;
+            }
+            mut i32 k = 1;
+            if (k < (i32)t.length && Chars.at(t, k) == 32) {
+                k = k + 1;
+            }
+            inner.add(Chars.part(t, k, (i32)t.length));
+            i = i + 1;
+        }
+        Node q = Node.element("blockquote");
+        Markdown.blocks(q, &inner, false);
+        out.child(q);
+        return i;
+    }
+
+    static unsafe Strs cells(str row) {
+        mut str t = Txt.trim(row);
+        if (t.length > 0 && Chars.at(t, 0) == 124) {
+            t = Chars.part(t, 1, (i32)t.length);
+        }
+        if (t.length > 0 && Chars.at(t, (i32)t.length - 1) == 124 && !(t.length > 1 && Chars.at(t, (i32)t.length - 2) == 92)) {
+            t = Chars.part(t, 0, (i32)t.length - 1);
+        }
+        mut Strs out = Strs.create();
+        mut TextBuffer cell = TextBuffer.create();
+        for (mut i32 i = 0; i < (i32)t.length; i = i + 1) {
+            i32 c = Chars.at(t, i);
+            if (c == 92 && Chars.at(t, i + 1) == 124) {
+                cell.append_byte((i8)124);
+                i = i + 1;
+            } else if (c == 124) {
+                out.add(Txt.trim(Txt.own(cell)));
+                cell = TextBuffer.create();
+            } else {
+                cell.append_byte((i8)c);
+            }
+        }
+        out.add(Txt.trim(Txt.own(cell)));
+        return out;
+    }
+
+    static unsafe u32 table(Node out, Strs* lines, u32 start) {
+        mut Strs header = Markdown.cells(lines.at(start));
+        mut Strs aligns = Markdown.cells(lines.at(start + 1));
+        Node table = Node.element("table");
+        Node head = Node.element("thead");
+        Node head_row = Node.element("tr");
+        for (mut u32 c = 0; c < header.count; c = c + 1) {
+            Node th = Node.element("th");
+            Markdown.align(th, &aligns, c);
+            Inline.render(th, header.at(c));
+            head_row.child(th);
+        }
+        head.child(head_row);
+        table.child(head);
+        Node body = Node.element("tbody");
+        mut u32 i = start + 2;
+        while (i < lines.count) {
+            str t = Txt.trim(lines.at(i));
+            if (t.length == 0 || Chars.find(t, "|", 0) < 0) {
+                break;
+            }
+            mut Strs row = Markdown.cells(t);
+            Node tr = Node.element("tr");
+            for (mut u32 c = 0; c < header.count; c = c + 1) {
+                Node td = Node.element("td");
+                Markdown.align(td, &aligns, c);
+                if (c < row.count) {
+                    Inline.render(td, row.at(c));
+                }
+                tr.child(td);
+            }
+            body.child(tr);
+            i = i + 1;
+        }
+        table.child(body);
+        out.child(Node.element("div").attr("class", "table-wrap").child(table));
+        return i;
+    }
+
+    static unsafe void align(Node cell, Strs* aligns, u32 index) {
+        if (index >= aligns.count) {
+            return;
+        }
+        str a = aligns.at(index);
+        if (a.length == 0) {
+            return;
+        }
+        bool left = Chars.at(a, 0) == 58;
+        bool right = Chars.at(a, (i32)a.length - 1) == 58;
+        if (left && right) {
+            cell.attr("style", "text-align: center");
+        } else if (right) {
+            cell.attr("style", "text-align: right");
+        }
+    }
+
+    static unsafe u32 list(Node out, Strs* lines, u32 start) {
+        str first = lines.at(start);
+        i32 base = Txt.indent(first);
+        bool numbered = Markdown.ordered(Txt.trim(first));
+        mut Node list = Node.element("ul");
+        if (numbered) {
+            list = Node.element("ol");
+            str t = Txt.trim(first);
+            mut i32 d = 0;
+            while (Chars.at(t, d) >= 48 && Chars.at(t, d) <= 57) {
+                d = d + 1;
+            }
+            str number = Chars.part(t, 0, d);
+            if (!(number == "1")) {
+                list.attr("start", number);
+            }
+        }
+        mut u32 i = start;
+        mut bool loose = false;
+        while (i < lines.count) {
+            str line = lines.at(i);
+            str t = Txt.trim(line);
+            i32 m = Markdown.marker(t);
+            if (t.length == 0 || m == 0 || Txt.indent(line) != base || Markdown.ordered(t) != numbered) {
+                break;
+            }
+            i32 content = base + m;
+            mut Strs item = Strs.create();
+            str head = Chars.part(t, m, (i32)t.length);
+            item.add(head);
+            mut u32 j = i + 1;
+            mut bool fenced = Markdown.is_fence(head);
+            while (j < lines.count) {
+                str next = lines.at(j);
+                str nt = Txt.trim(next);
+                if (fenced) {
+                    item.add(Txt.dedent(next, content));
+                    if (Markdown.is_fence(next)) {
+                        fenced = false;
+                    }
+                    j = j + 1;
+                    continue;
+                }
+                if (nt.length == 0) {
+                    mut u32 k = j + 1;
+                    while (k < lines.count && Txt.is_blank(lines.at(k))) {
+                        k = k + 1;
+                    }
+                    if (k < lines.count && Txt.indent(lines.at(k)) >= content) {
+                        item.add("");
+                        loose = true;
+                        j = j + 1;
+                        continue;
+                    }
+                    if (k < lines.count && Txt.indent(lines.at(k)) == base && Markdown.marker(Txt.trim(lines.at(k))) > 0) {
+                        loose = true;
+                    }
+                    break;
+                }
+                if (Txt.indent(next) >= content) {
+                    if (Markdown.is_fence(next)) {
+                        fenced = true;
+                    }
+                    item.add(Txt.dedent(next, content));
+                    j = j + 1;
+                    continue;
+                }
+                if (Markdown.marker(nt) > 0 || Markdown.interrupts(lines, j)) {
+                    break;
+                }
+                item.add(nt);
+                j = j + 1;
+            }
+            Node li = Node.element("li");
+            Markdown.blocks(li, &item, !loose);
+            list.child(li);
+            i = j;
+            while (i < lines.count && Txt.is_blank(lines.at(i))) {
+                u32 k = i + 1;
+                if (k < lines.count && Txt.indent(lines.at(k)) == base && Markdown.marker(Txt.trim(lines.at(k))) > 0) {
+                    i = k;
+                } else {
+                    break;
+                }
+            }
+        }
+        out.child(list);
+        return i;
+    }
+
+    // ---- components -----------------------------------------------------------------------------------------------
+
+    // The line where a tag that may span several lines ends (its '>').
+    static unsafe u32 tag_end(Strs* lines, u32 start) {
+        mut u32 i = start;
+        while (i < lines.count) {
+            if (Chars.find(lines.at(i), ">", 0) >= 0) {
+                return i;
+            }
+            i = i + 1;
+        }
+        return start;
+    }
+
+    static unsafe u32 closing(Strs* lines, u32 start, str close) {
+        mut u32 i = start;
+        while (i < lines.count) {
+            if (Txt.starts(Txt.trim(lines.at(i)), close)) {
+                return i;
+            }
+            i = i + 1;
+        }
+        return lines.count;
+    }
+
+    static unsafe u32 component(Node out, Strs* lines, u32 start) {
+        u32 end = Markdown.tag_end(lines, start);
+        str t = Txt.trim(Txt.join(lines, start, end + 1, " "));
+        if (Txt.starts(t, "<Cards")) {
+            u32 close = Markdown.closing(lines, end + 1, "</Cards>");
+            Node grid = Node.element("div").attr("class", "cards");
+            mut u32 i = end + 1;
+            while (i < close) {
+                str line = Txt.trim(lines.at(i));
+                if (Txt.starts(line, "<Card")) {
+                    u32 card_end = Markdown.tag_end(lines, i);
+                    grid.child(Markdown.card(Txt.join(lines, i, card_end + 1, " ")));
+                    i = card_end + 1;
+                } else {
+                    i = i + 1;
+                }
+            }
+            out.child(grid);
+            return close + 1;
+        }
+        if (Txt.starts(t, "<Card")) {
+            out.child(Node.element("div").attr("class", "cards").child(Markdown.card(t)));
+            return end + 1;
+        }
+        if (Txt.starts(t, "<Callout")) {
+            u32 close = Markdown.closing(lines, end + 1, "</Callout>");
+            mut Strs inner = Strs.create();
+            for (mut u32 k = end + 1; k < close; k = k + 1) {
+                inner.add(lines.at(k));
+            }
+            mut str kind = Txt.attr(t, "type");
+            if (kind.length == 0) {
+                kind = "info";
+            }
+            Node box = Node.element("div").attr("class", "callout").attr("data-type", kind);
+            box.child(Icons.of(Markdown.callout_icon(kind)));
+            Node body = Node.element("div").attr("class", "callout-body");
+            str title = Txt.attr(t, "title");
+            if (title.length > 0) {
+                body.child(Node.element("p").attr("class", "callout-title").add(title));
+            }
+            Markdown.blocks(body, &inner, false);
+            box.child(body);
+            out.child(box);
+            return close + 1;
+        }
+        if (Txt.starts(t, "<Example")) {
+            example_counter = example_counter + 1;
+            out.child(Examples.block(Txt.attr(t, "name"), Txt.attr(t, "title"), example_counter));
+            return end + 1;
+        }
+        return end + 1;
+    }
+
+    static unsafe str callout_icon(str kind) {
+        if (kind == "warn" || kind == "warning") {
+            return "warn";
+        }
+        if (kind == "error") {
+            return "error";
+        }
+        return "info";
+    }
+
+    static unsafe Node card(str tag) {
+        Node card = Node.element("a").attr("class", "card").attr("href", Txt.attr(tag, "href"));
+        card.child(Node.element("h3").attr("class", "card-title").add(Txt.attr(tag, "title")));
+        str description = Txt.attr(tag, "description");
+        if (description.length > 0) {
+            card.child(Node.element("p").attr("class", "card-description").add(description));
+        }
+        return card;
+    }
+}
+
+// Inline Markdown: code spans, emphasis, links, images, entities and escapes.
+struct Inline {
+    public static unsafe void render(Node out, str text) {
+        mut TextBuffer pending = TextBuffer.create();
+        i32 n = (i32)text.length;
+        mut i32 i = 0;
+        while (i < n) {
+            i32 c = Chars.at(text, i);
+            if (c == 92 && i + 1 < n && Inline.punctuation(Chars.at(text, i + 1))) {
+                pending.append_byte((i8)Chars.at(text, i + 1));
+                i = i + 2;
+            } else if (c == 96) {
+                i32 end = Inline.code_end(text, i);
+                mut i32 run = 0;
+                while (Chars.at(text, i + run) == 96) {
+                    run = run + 1;
+                }
+                if (end < 0) {
+                    for (mut i32 k = 0; k < run; k = k + 1) {
+                        pending.append_byte((i8)96);
+                    }
+                    i = i + run;
+                } else {
+                    mut str code = Txt.replace(Chars.part(text, i + run, end), "\n", " ");
+                    if (code.length >= 2 && Chars.at(code, 0) == 32 && Chars.at(code, (i32)code.length - 1) == 32 && !Txt.is_blank(code)) {
+                        code = Chars.part(code, 1, (i32)code.length - 1);
+                    }
+                    Inline.flush(out, &pending);
+                    out.child(Node.element("code").add(Txt.copy(code)));
+                    i = end + run;
+                }
+            } else if ((c == 42 || c == 95 || c == 126) && Inline.emphasis(out, &pending, text, &i)) {
+                // handled
+            } else if (c == 33 && Chars.at(text, i + 1) == 91 && Inline.link(out, &pending, text, &i, true)) {
+                // an image
+            } else if (c == 91 && Inline.link(out, &pending, text, &i, false)) {
+                // a link
+            } else if (c == 60 && Inline.autolink(out, &pending, text, &i)) {
+                // <https://...>
+            } else if (c == 38) {
+                i = Inline.entity(&pending, text, i);
+            } else if (c == 10) {
+                pending.append_byte((i8)32);
+                i = i + 1;
+            } else {
+                pending.append_byte((i8)c);
+                i = i + 1;
+            }
+        }
+        Inline.flush(out, &pending);
+    }
+
+    static unsafe void flush(Node out, TextBuffer* pending) {
+        if (pending.length > 0) {
+            str text = { .data = Texts.copy(pending.data, pending.length), .length = (size)pending.length };
+            out.child(Node.text(text));
+            pending.length = 0;
+        }
+    }
+
+    static bool punctuation(i32 c) {
+        return (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126);
+    }
+
+    static bool alnum(i32 c) {
+        return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c >= 128;
+    }
+
+    // Where the code span opened at 'i' closes (the first run of exactly as many backticks), or -1.
+    static unsafe i32 code_end(str text, i32 i) {
+        mut i32 run = 0;
+        while (Chars.at(text, i + run) == 96) {
+            run = run + 1;
+        }
+        mut i32 j = i + run;
+        while (j < (i32)text.length) {
+            if (Chars.at(text, j) == 96) {
+                mut i32 k = 0;
+                while (Chars.at(text, j + k) == 96) {
+                    k = k + 1;
+                }
+                if (k == run) {
+                    return j;
+                }
+                j = j + k;
+            } else {
+                j = j + 1;
+            }
+        }
+        return -1;
+    }
+
+    // Past the code span that starts at 'j', or j + 1.
+    static unsafe i32 skip_code(str text, i32 j) {
+        i32 end = Inline.code_end(text, j);
+        if (end > 0) {
+            mut i32 k = end;
+            while (Chars.at(text, k) == 96) {
+                k = k + 1;
+            }
+            return k;
+        }
+        mut i32 k = j;
+        while (Chars.at(text, k) == 96) {
+            k = k + 1;
+        }
+        return k;
+    }
+
+    static unsafe bool emphasis(Node out, TextBuffer* pending, str text, i32* at) {
+        i32 i = *at;
+        i32 c = Chars.at(text, i);
+        i32 n = (i32)text.length;
+        mut i32 run = 0;
+        while (i + run < n && Chars.at(text, i + run) == c) {
+            run = run + 1;
+        }
+        if (c == 126) {
+            if (run != 2) {
+                return false;
+            }
+        } else if (run > 3) {
+            return false;
+        }
+        i32 after = Chars.at(text, i + run);
+        if (after == 32 || after == 0 || after == 10) {
+            return false;
+        }
+        if (c == 95 && i > 0 && Inline.alnum(Chars.at(text, i - 1))) {
+            return false;
+        }
+        mut i32 j = i + run;
+        while (j < n) {
+            i32 d = Chars.at(text, j);
+            if (d == 96) {
+                j = Inline.skip_code(text, j);
+                continue;
+            }
+            if (d == 92) {
+                j = j + 2;
+                continue;
+            }
+            if (d == c) {
+                mut i32 k = 0;
+                while (j + k < n && Chars.at(text, j + k) == c) {
+                    k = k + 1;
+                }
+                i32 before = Chars.at(text, j - 1);
+                bool closes = k == run && before != 32 && before != 10 && !(c == 95 && Inline.alnum(Chars.at(text, j + k)));
+                if (closes) {
+                    str inner = Chars.part(text, i + run, j);
+                    Inline.flush(out, pending);
+                    mut Node element = Node.element("em");
+                    if (c == 126) {
+                        element = Node.element("del");
+                        Inline.render(element, inner);
+                    } else if (run == 2) {
+                        element = Node.element("strong");
+                        Inline.render(element, inner);
+                    } else if (run == 3) {
+                        element = Node.element("strong");
+                        Node em = Node.element("em");
+                        Inline.render(em, inner);
+                        element.child(em);
+                    } else {
+                        Inline.render(element, inner);
+                    }
+                    out.child(element);
+                    *at = j + run;
+                    return true;
+                }
+                j = j + k;
+                continue;
+            }
+            j = j + 1;
+        }
+        return false;
+    }
+
+    // [label](url) or ![alt](src) from 'at'.
+    static unsafe bool link(Node out, TextBuffer* pending, str text, i32* at, bool image) {
+        mut i32 i = *at;
+        if (image) {
+            i = i + 1;
+        }
+        i32 n = (i32)text.length;
+        mut i32 depth = 0;
+        mut i32 j = i;
+        mut i32 close = -1;
+        while (j < n) {
+            i32 d = Chars.at(text, j);
+            if (d == 96) {
+                j = Inline.skip_code(text, j);
+                continue;
+            }
+            if (d == 92) {
+                j = j + 2;
+                continue;
+            }
+            if (d == 91) {
+                depth = depth + 1;
+            } else if (d == 93) {
+                depth = depth - 1;
+                if (depth == 0) {
+                    close = j;
+                    break;
+                }
+            }
+            j = j + 1;
+        }
+        if (close < 0 || Chars.at(text, close + 1) != 40) {
+            return false;
+        }
+        mut i32 k = close + 2;
+        mut i32 parens = 1;
+        while (k < n) {
+            i32 d = Chars.at(text, k);
+            if (d == 40) {
+                parens = parens + 1;
+            } else if (d == 41) {
+                parens = parens - 1;
+                if (parens == 0) {
+                    break;
+                }
+            }
+            k = k + 1;
+        }
+        if (k >= n) {
+            return false;
+        }
+        str label = Chars.part(text, i + 1, close);
+        mut str url = Txt.trim(Chars.part(text, close + 2, k));
+        i32 space = Chars.find(url, " ", 0);
+        if (space > 0) {
+            url = Chars.part(url, 0, space);
+        }
+        if (url.length >= 2 && Chars.at(url, 0) == 60 && Chars.at(url, (i32)url.length - 1) == 62) {
+            url = Chars.part(url, 1, (i32)url.length - 1);
+        }
+        url = Inline.rewrite(url);
+        Inline.flush(out, pending);
+        if (image) {
+            out.child(Node.element("img").attr("src", Txt.copy(url)).attr("alt", Inline.plain(label)).attr("loading", "lazy"));
+        } else {
+            Node a = Node.element("a").attr("href", Txt.copy(url));
+            if (Txt.starts(url, "http://") || Txt.starts(url, "https://")) {
+                a.attr("target", "_blank").attr("rel", "noreferrer noopener");
+            }
+            Inline.render(a, label);
+            out.child(a);
+        }
+        *at = k + 1;
+        return true;
+    }
+
+    // Links between pages may name the file: ./functions.md, ../types/generics.mdx#x.
+    static unsafe str rewrite(str url) {
+        mut str path = url;
+        mut str fragment = "";
+        i32 hash = Chars.find(url, "#", 0);
+        if (hash >= 0) {
+            path = Chars.part(url, 0, hash);
+            fragment = Chars.part(url, hash, (i32)url.length);
+        }
+        if (Txt.ends(path, ".mdx")) {
+            path = Chars.part(path, 0, (i32)path.length - 4);
+        } else if (Txt.ends(path, ".md")) {
+            path = Chars.part(path, 0, (i32)path.length - 3);
+        } else {
+            return url;
+        }
+        if (Txt.ends(path, "/index")) {
+            path = Chars.part(path, 0, (i32)path.length - 6);
+        }
+        return Txt.cat(path, fragment);
+    }
+
+    static unsafe bool autolink(Node out, TextBuffer* pending, str text, i32* at) {
+        i32 i = *at;
+        str rest = Chars.part(text, i + 1, (i32)text.length);
+        if (!(Txt.starts(rest, "http://") || Txt.starts(rest, "https://"))) {
+            return false;
+        }
+        i32 end = Chars.find(rest, ">", 0);
+        if (end < 0 || Chars.find(Chars.part(rest, 0, end), " ", 0) >= 0) {
+            return false;
+        }
+        str url = Txt.copy(Chars.part(rest, 0, end));
+        Inline.flush(out, pending);
+        out.child(Node.element("a").attr("href", url).attr("target", "_blank").attr("rel", "noreferrer noopener").add(url));
+        *at = i + 2 + end;
+        return true;
+    }
+
+    // &name; and &#n; become their character.
+    static unsafe i32 entity(TextBuffer* out, str text, i32 i) {
+        i32 semi = Chars.find(text, ";", i);
+        if (semi < 0 || semi - i > 10) {
+            out.append_byte((i8)38);
+            return i + 1;
+        }
+        str name = Chars.part(text, i + 1, semi);
+        mut i32 code = -1;
+        if (name == "lt") {
+            code = 60;
+        } else if (name == "gt") {
+            code = 62;
+        } else if (name == "amp") {
+            code = 38;
+        } else if (name == "quot") {
+            code = 34;
+        } else if (name == "apos") {
+            code = 39;
+        } else if (name == "nbsp") {
+            code = 160;
+        } else if (name == "mdash") {
+            code = 8212;
+        } else if (name == "ndash") {
+            code = 8211;
+        } else if (name == "rarr") {
+            code = 8594;
+        } else if (name == "larr") {
+            code = 8592;
+        } else if (name == "times") {
+            code = 215;
+        } else if (name == "hellip") {
+            code = 8230;
+        } else if (name.length > 1 && Chars.at(name, 0) == 35) {
+            mut i32 value = 0;
+            mut bool ok = true;
+            bool hex = Chars.at(name, 1) == 120 || Chars.at(name, 1) == 88;
+            mut i32 k = 1;
+            if (hex) {
+                k = 2;
+            }
+            while (k < (i32)name.length) {
+                i32 d = Chars.at(name, k);
+                if (d >= 48 && d <= 57) {
+                    if (hex) {
+                        value = value * 16 + (d - 48);
+                    } else {
+                        value = value * 10 + (d - 48);
+                    }
+                } else if (hex && ((d >= 97 && d <= 102) || (d >= 65 && d <= 70))) {
+                    value = value * 16 + ((d | 32) - 87);
+                } else {
+                    ok = false;
+                }
+                k = k + 1;
+            }
+            if (ok && value > 0 && value < 1114112) {
+                code = value;
+            }
+        }
+        if (code < 0) {
+            out.append_byte((i8)38);
+            return i + 1;
+        }
+        Inline.utf8(out, code);
+        return semi + 1;
+    }
+
+    static unsafe void utf8(TextBuffer* out, i32 code) {
+        if (code < 128) {
+            out.append_byte((i8)code);
+        } else if (code < 2048) {
+            out.append_byte((i8)(192 | (code >> 6)));
+            out.append_byte((i8)(128 | (code & 63)));
+        } else if (code < 65536) {
+            out.append_byte((i8)(224 | (code >> 12)));
+            out.append_byte((i8)(128 | ((code >> 6) & 63)));
+            out.append_byte((i8)(128 | (code & 63)));
+        } else {
+            out.append_byte((i8)(240 | (code >> 18)));
+            out.append_byte((i8)(128 | ((code >> 12) & 63)));
+            out.append_byte((i8)(128 | ((code >> 6) & 63)));
+            out.append_byte((i8)(128 | (code & 63)));
+        }
+    }
+
+    // The text a reader sees, without the markup (for ids, the Toc, search and titles).
+    public static unsafe str plain(str text) {
+        mut TextBuffer out = TextBuffer.create();
+        i32 n = (i32)text.length;
+        mut i32 i = 0;
+        while (i < n) {
+            i32 c = Chars.at(text, i);
+            if (c == 92 && i + 1 < n && Inline.punctuation(Chars.at(text, i + 1))) {
+                out.append_byte((i8)Chars.at(text, i + 1));
+                i = i + 2;
+            } else if (c == 96 || c == 42) {
+                i = i + 1;
+            } else if (c == 91 || (c == 33 && Chars.at(text, i + 1) == 91)) {
+                i = i + 1;
+            } else if (c == 93 && Chars.at(text, i + 1) == 40) {
+                i32 close = Chars.find(text, ")", i);
+                if (close < 0) {
+                    i = i + 1;
+                } else {
+                    i = close + 1;
+                }
+            } else if (c == 38) {
+                i = Inline.entity(&out, text, i);
+            } else {
+                out.append_byte((i8)c);
+                i = i + 1;
+            }
+        }
+        return Txt.trim(Txt.own(out));
+    }
+}
