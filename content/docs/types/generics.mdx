@@ -259,7 +259,23 @@ A `where` bound must name an interface (`E3007`), also in a generic that nothing
 
 A type implements a bound when it declares the interface or has a member of every name the interface requires. If one such type has the member, the body is accepted and each instance is checked with its own argument.
 
-A parameter without bounds accepts any member until the instance is checked.
+A parameter without bounds has no members, as nothing is known about its type:
+
+```djinn
+i32 touch<T>(T value) {
+    return value.missing();  // E3074: T has no 'where' bound
+}
+```
+
+A type argument that does not satisfy a bound is `E3005` where it is chosen, and the bodies of that instance are not checked:
+
+```djinn
+i32 label<T>(T value) where T : Named {
+    return value.name_length();
+}
+
+label(43);                   // E3005: 'i32' does not satisfy the constraint 'where T : Named' of 'label'
+```
 
 ### In Libraries
 
