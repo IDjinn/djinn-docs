@@ -1,4 +1,4 @@
 {
   "title": "Types",
-  "pages": ["index", "numbers", "structs", "enums", "interfaces", "generics", "refinements", "nullable", "ownership"]
+  "pages": ["index", "numbers", "structs", "enums", "interfaces", "generics", "aliases", "refinements", "nullable", "ownership"]
 }
