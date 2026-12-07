@@ -40,7 +40,7 @@ jobs:
       - name: Build the site
         run: |
           djinnc --version
-          bash site/build.sh --release
+          bash site/build.sh
 
       - name: Prepare the Vercel output
         run: |

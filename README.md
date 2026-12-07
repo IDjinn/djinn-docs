@@ -17,7 +17,7 @@ Windows).
 ```bash
 site/build.sh                  # writes the static site to out/
 site/build.sh --serve          # builds, then serves out/ on http://localhost:3000 (PORT overrides it)
-site/build.sh --release        # an optimized build
+site/build.sh --release        # an optimized build (does not link with djinnc 0.9.0)
 ```
 
 `out/` holds one `index.html` per page, `404.html`, the island scripts (`app.js`, `djinn.<hash>.js`), the raw Markdown

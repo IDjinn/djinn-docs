@@ -2,7 +2,8 @@
 # Builds the documentation site into out/ (a static site: any file server can host it).
 #
 #   site/build.sh            debug build of the generator, then out/
-#   site/build.sh --release  optimized generator (minified pages and stylesheet)
+#   site/build.sh --release  optimized generator (minified pages and stylesheet); with djinnc 0.9.0 it does not link
+#                            (-O1/-O2 drop std functions the ui library still calls), so CI builds without it
 #   site/build.sh --serve    also serves out/ on http://127.0.0.1:3000 while you write
 #
 # Needs djinnc on the PATH (https://github.com/IDjinn/djinn/releases) with the ui library installed
