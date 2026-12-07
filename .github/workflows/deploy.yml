@@ -69,6 +69,7 @@ jobs:
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -77,6 +78,10 @@ jobs:
 
       - name: Deploy
         run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::notice::VERCEL_TOKEN is not set: the site was built but not deployed"
+            exit 0
+          fi
           prod=""
           if [ "${{ github.ref }}" = "refs/heads/main" ]; then prod="--prod"; fi
-          npx --yes vercel@latest deploy --prebuilt $prod --token "${{ secrets.VERCEL_TOKEN }}"
+          npx --yes vercel@latest deploy --prebuilt $prod --token "$VERCEL_TOKEN"
