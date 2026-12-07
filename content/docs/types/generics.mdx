@@ -402,8 +402,18 @@ i32 describe<T>(T value) {
 }
 ```
 
-The functions are `is_integer`, `is_signed`, `is_unsigned`, `is_float`, `is_number`, `is_bool`, `is_char`, `is_pointer`,
-`is_enum`, `is_struct`, `is_array`, `is_copyable` and `is_same<A, B>`; they wrap the intrinsics `type_trait(T, name)` and
-`same_type(A, B)`.
+The functions wrap the intrinsics `type_trait(T, name)` and `same_type(A, B)`:
+
+| Function | True for |
+|---|---|
+| `is_integer`, `is_signed`, `is_unsigned`, `is_float`, `is_number` | the numbers of that kind (`is_signed` includes floats) |
+| `is_bool`, `is_char`, `is_void` | `bool`, `char`, `void` |
+| `is_pointer`, `is_void_pointer`, `is_raw_pointer` | any pointer; `void*`; `ptr<T>` |
+| `is_nullable` | `T*?` and `T?` |
+| `is_scalar` | a number, `bool`, `char` or pointer (not an enum) |
+| `is_struct`, `is_enum`, `is_union`, `is_array`, `is_function` | structs; enums; enums whose variants carry payloads; inline arrays; `fn(A) -> R` |
+| `is_copyable`, `is_disposable` | values that are copied; values that are disposed at the end of their scope |
+| `is_opaque`, `is_refined` | [opaque types](/docs/types/aliases#opaque); [refinement types](/docs/types/refinements) |
+| `is_same<A, B>` | the same type: a transparent alias is the type it names, an opaque type is not |
 
 Variadic templates (`Tuple<Types...>`) are not supported yet.
