@@ -1,0 +1,42 @@
+import ui;
+import std::types;
+import std::collections;
+
+namespace docs;
+
+// The browser side of the islands (page.web.djinn) has nothing to do when the server renders them.
+struct PageJs {
+    public static void go(str url) {
+    }
+
+    public static void emit(str name) {
+    }
+
+    public static void on_event(str name, fn() -> void handler) {
+    }
+
+    public static void toggle_root(str attribute) {
+    }
+
+    public static void remove_root(str attribute) {
+    }
+
+    public static void focus_later(str selector) {
+    }
+
+    public static void enhance() {
+    }
+
+    public static void lock_scroll(bool on) {
+    }
+}
+
+struct Pick {
+    public static unsafe str nth(slice<str> items, i32 index) {
+        return items.get((size)index);
+    }
+
+    public static i32 count(slice<str> items) {
+        return (i32)items.length;
+    }
+}

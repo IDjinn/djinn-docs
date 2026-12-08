@@ -1,0 +1,26 @@
+import std::types;
+
+namespace docs;
+
+extern "JS" {
+    // The web side of chars.native.djinn: str is a JS string.
+    struct Chars {
+        [Js("($0.charCodeAt($1) || 0)")]
+        public static i32 at(str text, i32 index);
+
+        [Js("$0.length")]
+        public static i32 count(str text);
+
+        [Js("$0.slice($1, $2)")]
+        public static str part(str text, i32 start, i32 end);
+
+        [Js("$0.toLowerCase()")]
+        public static str lower(str text);
+
+        [Js("$0.indexOf($1, $2)")]
+        public static i32 find(str text, str needle, i32 from);
+
+        [Js("($0 + $1)")]
+        public static str join(str left, str right);
+    }
+}

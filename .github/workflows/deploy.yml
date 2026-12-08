@@ -1,0 +1,87 @@
+# Builds the site with djinnc and publishes out/ to Vercel.
+#
+# Vercel cannot build it itself: its build image has no djinnc. The site is built here and uploaded already built
+# (Vercel's Build Output API, `vercel deploy --prebuilt`). It is built on Windows because the Windows release is the
+# one that ships the ui libraries.
+#
+# Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID (from .vercel/project.json after `vercel link`).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DJINN_VERSION: v0.9.0
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install djinnc with the ui libraries
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/IDjinn/djinn/releases/download/$env:DJINN_VERSION/install.ps1" -OutFile install.ps1
+          $env:DJINN_REPO = "IDjinn/djinn"
+          ./install.ps1 -Version $env:DJINN_VERSION -Ui -NoExtension -NoAutoUpdate -NoPath -Quiet
+          Join-Path $env:LOCALAPPDATA "Djinn\current\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Build the site
+        run: |
+          djinnc --version
+          bash site/build.sh
+
+      - name: Prepare the Vercel output
+        run: |
+          mkdir -p .vercel/output
+          cp -r out .vercel/output/static
+          cat > .vercel/output/config.json <<'EOF'
+          {
+            "version": 3,
+            "routes": [
+              { "handle": "filesystem" },
+              { "src": "/.*", "status": 404, "dest": "/404.html" }
+            ]
+          }
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: .vercel/output
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: .vercel/output
+
+      - name: Deploy
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::notice::VERCEL_TOKEN is not set: the site was built but not deployed"
+            exit 0
+          fi
+          prod=""
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then prod="--prod"; fi
+          npx --yes vercel@latest deploy --prebuilt $prod --token "$VERCEL_TOKEN"

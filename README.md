@@ -1,57 +1,81 @@
 # Djinn Documentation Site
 
-The official documentation site for [Djinn](../README.md) — a C-like compiled language
-focused on developer experience, built on LLVM IR.
+The documentation site for [Djinn](https://github.com/IDjinn/djinn), a C-like compiled language on LLVM.
 
-Built with [Next.js](https://nextjs.org) and [Fumadocs](https://fumadocs.dev).
+The site is a Djinn program built with Djinn's own UI framework (`libs/ui`). Compiled natively, it is a static site
+generator: it reads the Markdown in `content/docs` and writes every page as HTML. The interactive parts (search, theme
+switch, the mobile menu, live examples and the code editor) are `[Client]` islands compiled to JavaScript with
+`--target web`.
 
-## Development
+## Requirements
 
-Install dependencies and run the dev server:
+`djinnc` 0.9 or newer, with the `ui` and `ui_macros` libraries (`install.sh --ui`), and a POSIX shell (Git Bash on
+Windows).
 
-```bash
-npm install
-npm run dev
-```
-
-Open <http://localhost:3000> to view the site.
-
-## Project Layout
-
-| Path                      | Description                                            |
-| ------------------------- | ------------------------------------------------------ |
-| `app/(home)`              | Landing page and top-level routes.                     |
-| `app/docs`                | Documentation layout and MDX pages.                    |
-| `app/api/search/route.ts` | Route handler powering docs search.                    |
-| `content/docs`            | MDX content for the language reference and guides.     |
-| `lib/source.ts`           | Fumadocs content source adapter.                       |
-| `lib/layout.shared.tsx`   | Shared layout configuration.                           |
-| `source.config.ts`        | Fumadocs MDX configuration (frontmatter schema, etc.). |
-
-## Authoring Content
-
-Docs live under `content/docs` as MDX. Use the `djinn` code block language for syntax highlighting:
-
-````mdx
-```djinn
-void main() {
-    printf("hello world!");
-}
-```
-````
-
-When writing headings or prose that contains generics (e.g. `array<T>`), escape the angle brackets
-as JSX entities (`array&lt;T&gt;`) to avoid MDX parse errors.
-
-## Build
+## Build and preview
 
 ```bash
-npm run build
-npm run start
+site/build.sh                  # writes the static site to out/
+site/build.sh --serve          # builds, then serves out/ on http://localhost:3000 (PORT overrides it)
+site/build.sh --release        # an optimized build (does not link with djinnc 0.9.0)
 ```
 
-## Learn More
+`out/` holds one `index.html` per page, `404.html`, the island scripts (`app.js`, `djinn.<hash>.js`), the raw Markdown
+of each page (`/docs/<page>.md`), `llms.txt` and `llms-full.txt`. Any static host can serve it.
 
-- [Fumadocs](https://fumadocs.dev) — docs framework
-- [Next.js](https://nextjs.org/docs) — underlying framework
-- [Djinn language](../README.md) — what these docs are about
+## Deploy
+
+`.github/workflows/deploy.yml` builds the site on a Windows runner (Vercel's build image has no djinnc, and
+the Windows release is the one that ships the ui libraries) and uploads `out/` to Vercel already built: production on `main`, a preview for each pull request. It needs the
+repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. `vercel.json` turns off Vercel's own Git
+builds.
+
+## Layout
+
+| Path                    | Description                                                                 |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `content/docs`          | The pages, as Markdown. `meta.json` in each folder orders the sidebar.      |
+| `site/djinn.proj`       | The project: `std`, `ui_macros` and `ui`.                                    |
+| `site/styles.css`       | The theme: Fumadocs' neutral palette, light and dark.                       |
+| `site/src/app.*`        | The application: picks the page for a path.                                 |
+| `site/src/layout.*`     | Sidebar, navbar, table of contents, page actions, code blocks and examples. |
+| `site/src/markdown.*`   | Markdown to UI nodes, with the components below.                            |
+| `site/src/content.*`    | Reads `content/docs`, builds the tree, the search index and `llms.txt`.     |
+| `site/src/highlight.djinn` | Syntax highlighting (Djinn, shell, YAML), shared by the page and the editor. |
+| `site/src/islands.djinn`   | The `[Client]` islands.                                                  |
+| `site/src/examples/`    | Live examples, mounted with `<Example name="..."/>`.                         |
+
+Files named `*.native.djinn` are only in the generator, `*.web.djinn` only in the browser build.
+
+## Writing pages
+
+Each page is Markdown (GFM tables, fenced code) with front matter:
+
+```markdown
+---
+title: Functions
+description: Declaring and calling functions.
+---
+```
+
+Code fences take a language (`djinn`, `bash`, `yaml`, ...) and optional meta:
+
+- ```` ```djinn title="main.djinn" ```` shows a title above the block.
+- ```` ```djinn editor ```` makes the block an editable example with live highlighting.
+
+Components:
+
+```markdown
+<Callout type="info|warn|error" title="Optional">Text</Callout>
+
+<Cards>
+  <Card title="Installation" href="/docs/installation">Install the compiler.</Card>
+</Cards>
+
+<Example name="counter" title="A counter" />
+```
+
+`<Example>` renders a live UI component next to its source: add a `[Client]` island in `site/src/examples/<name>.djinn`
+and map the name in `Examples.mount` (`site/src/layout.native.djinn`).
+
+Links between pages may point at the `.md` file (`./functions.md`); they are rewritten to the page URL.

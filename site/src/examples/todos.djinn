@@ -1,0 +1,34 @@
+import ui;
+import std::types;
+import std::collections;
+
+namespace docs;
+
+// Two-way binding of a field, a list rendered with for and a memo that counts it.
+[Client]
+struct TodoExample {
+    static unsafe void add(signal<slice<str>> items, signal<str> draft) {
+        str text = draft.get();
+        if (Chars.count(text) == 0) {
+            return;
+        }
+        items.set(Arrays.append<str>(items.peek(), text));
+        draft.set("");
+    }
+
+    public unsafe Node render() {
+        signal<str> draft = state<str>("");
+        signal<slice<str>> items = state<slice<str>>(Arrays.empty<str>());
+        memo<i32> left = derived<i32>(() => Pick.count(items.get()));
+        return html!{
+            <div class="stack">
+                <div class="cluster">
+                    <input placeholder="Something to do" bind:value={draft}/>
+                    <button class="primary" on_click={() => TodoExample.add(items, draft)}>Add</button>
+                </div>
+                <ul>{for (str item in items.get()) { <li>{item}</li> }}</ul>
+                <small class="muted">{left} item(s)</small>
+            </div>
+        };
+    }
+}

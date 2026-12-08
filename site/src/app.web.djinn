@@ -1,0 +1,12 @@
+import ui;
+import std::types;
+
+namespace docs;
+
+// In the browser the pages are the generator's HTML: the program is only the islands (islands.djinn, examples/).
+[Application(render: static)]
+struct DocsSite {
+    public unsafe Node render() {
+        return html!{ <div></div> };
+    }
+}

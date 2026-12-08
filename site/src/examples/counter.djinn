@@ -1,0 +1,20 @@
+import ui;
+import std::types;
+
+namespace docs;
+
+// A signal, a derived view of it and a branch that only mounts when its condition holds.
+[Client]
+struct CounterExample {
+    public unsafe Node render() {
+        signal<i32> count = state<i32>(0);
+        return html!{
+            <div class="cluster">
+                <button class="primary" on_click={() => count.set(count.get() + 1)}>Add one</button>
+                <button on_click={() => count.set(0)}>Reset</button>
+                <output>Count: {count}</output>
+                {if (count.get() >= 5) { <strong>That is a lot of clicks</strong> }}
+            </div>
+        };
+    }
+}

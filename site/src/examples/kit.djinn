@@ -1,0 +1,39 @@
+import ui;
+import std::types;
+
+namespace docs;
+
+// Components of the kit, styled by the default theme: the same source draws them natively and in the browser.
+[Client]
+struct KitExample {
+    public unsafe Node render() {
+        signal<bool> on = state<bool>(true);
+        signal<bool> agreed = state<bool>(false);
+        signal<i32> tab = state<i32>(0);
+        signal<i32> volume = state<i32>(40);
+        return html!{
+            <div class="stack">
+                <div class="cluster">
+                    <Button label="Primary" variant="primary" on_click={() => tab.set(0)}/>
+                    <Button label="Default" variant="" on_click={() => tab.set(1)}/>
+                    <Button label="Danger" variant="danger" on_click={() => tab.set(2)}/>
+                    <Badge label="New" variant=""/>
+                    <Badge label="Beta" variant="secondary"/>
+                </div>
+                <div class="cluster">
+                    <Switch label="Notifications" on={on}/>
+                    <Checkbox label="I agree" checked={agreed}/>
+                </div>
+                <Slider label="Volume" value={volume}/>
+                <div class="cluster" role="tablist">
+                    <Tab label="Preview" index={0} active={tab}/>
+                    <Tab label="Settings" index={1} active={tab}/>
+                    <Tab label="Danger zone" index={2} active={tab}/>
+                </div>
+                <TabPanel index={0} active={tab}><p>The first panel.</p></TabPanel>
+                <TabPanel index={1} active={tab}><p>The second panel.</p></TabPanel>
+                <TabPanel index={2} active={tab}><p>The third panel.</p></TabPanel>
+            </div>
+        };
+    }
+}
