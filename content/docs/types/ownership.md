@@ -202,7 +202,7 @@ the count is already zero, so a released block is never resurrected.
 
 ### Memory ordering
 
-Every `atomic<T>` operation is sequentially consistent, which is stronger than the acquire/release protocol a reference
+Every `atomic<T>` operation is [sequentially consistent](https://llvm.org/docs/Atomics.html#sequentiallyconsistent), which is stronger than the acquire/release protocol a reference
 count needs. The decrement that drops the last reference therefore synchronizes with every earlier release of the other
 handles, so the payload is destroyed after all their writes are visible. `references()` is a snapshot: it is stale when
 it returns and must not drive a decision.

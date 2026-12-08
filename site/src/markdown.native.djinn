@@ -838,8 +838,14 @@ struct Inline {
         }
         str label = Chars.part(text, i + 1, close);
         mut str url = Txt.trim(Chars.part(text, close + 2, k));
+        mut str title = "";
         i32 space = Chars.find(url, " ", 0);
         if (space > 0) {
+            // [text](url "title")
+            str rest = Txt.trim(Chars.part(url, space + 1, (i32)url.length));
+            if (rest.length >= 2 && Chars.at(rest, 0) == 34 && Chars.at(rest, (i32)rest.length - 1) == 34) {
+                title = Chars.part(rest, 1, (i32)rest.length - 1);
+            }
             url = Chars.part(url, 0, space);
         }
         if (url.length >= 2 && Chars.at(url, 0) == 60 && Chars.at(url, (i32)url.length - 1) == 62) {
@@ -854,11 +860,40 @@ struct Inline {
             if (Txt.starts(url, "http://") || Txt.starts(url, "https://")) {
                 a.attr("target", "_blank").attr("rel", "noreferrer noopener");
             }
-            Inline.render(a, label);
+            str source = Inline.reference(url);
+            if (source.length > 0) {
+                // a term explained by another project's documentation (LLVM): underlined, a link mark, a tooltip
+                mut str tip = title;
+                if (tip.length == 0) {
+                    tip = Txt.cat3("See the ", source, " documentation for details");
+                }
+                a.attr("class", "ref-link").attr("data-tip", Txt.copy(tip)).attr("aria-label", Txt.cat3(Inline.plain(label), ": ", tip));
+                Inline.render(a, label);
+                a.child(Node.element("span").attr("class", "ref-mark").attr("aria-hidden", "true").child(Icons.of("link")));
+            } else {
+                if (title.length > 0) {
+                    a.attr("title", Txt.copy(title));
+                }
+                Inline.render(a, label);
+            }
             out.child(a);
         }
         *at = k + 1;
         return true;
+    }
+
+    // The project whose documentation a link points at, when it is one the docs refer to for details ("" otherwise).
+    static unsafe str reference(str url) {
+        if (Txt.starts(url, "https://llvm.org/") || Txt.starts(url, "https://releases.llvm.org/")) {
+            return "LLVM";
+        }
+        if (Txt.starts(url, "https://clang.llvm.org/")) {
+            return "Clang";
+        }
+        if (Txt.starts(url, "https://lld.llvm.org/")) {
+            return "LLD";
+        }
+        return "";
     }
 
     // Links between pages may name the file: ./functions.md, ../types/generics.mdx#x.

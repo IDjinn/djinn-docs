@@ -51,8 +51,8 @@ The runtime exports two allocators that trap on out-of-memory instead of returni
 | `__djinn_alloc(size)` | Uninitialized, like `malloc`. Use it for buffers that are written before they are read (copies, text). |
 | `__djinn_alloc_zeroed(size)` | Zeroed, like `calloc`. `new` and array literals use it, so there is no need to `memset` the result. |
 
-Both are released with `free` (or `__djinn_free`). The compiler marks them as allocators for LLVM
-(`allockind`, `allocsize`, `noalias`), wherever they are declared, so at `-O1` and above a zero fill right after
+Both are released with `free` (or `__djinn_free`). The compiler marks them as allocators for [LLVM](https://llvm.org/)
+([`allockind`](https://llvm.org/docs/LangRef.html#function-attributes), [`allocsize`](https://llvm.org/docs/LangRef.html#function-attributes), [`noalias`](https://llvm.org/docs/LangRef.html#noalias)), wherever they are declared, so at `-O1` and above a zero fill right after
 `__djinn_alloc_zeroed` is removed and an allocation whose result is never used can be dropped.
 `__djinn_malloc` is the old name of `__djinn_alloc_zeroed` and stays exported only for code built by an older compiler.
 

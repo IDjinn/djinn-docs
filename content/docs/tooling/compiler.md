@@ -9,7 +9,7 @@ description: djinnc options, projects, optimization, the JIT and the bootstrap.
 source -> Lexer -> Parser (AST) -> semantic analysis -> LLVM-C codegen -> object -> clang/lld + runtime
 ```
 
-Objects are written directly through LLVM (`LLVMTargetMachineEmitToFile`). The `.ll` file is only written with `--emit-ir`, `--no-link` or `--keep-ir`.
+Objects are written directly through [LLVM](https://llvm.org/) (`LLVMTargetMachineEmitToFile`). The `.ll` file is only written with `--emit-ir`, `--no-link` or `--keep-ir`.
 
 ## Basic usage
 
@@ -40,7 +40,7 @@ Exit codes: `0` for success, `1` for a compile or link error, `2` for a bad comm
 | `--std`, `--std-dir <dir>` | Compile the standard library too. |
 | `--runtime-dir <dir>` | Directory with the runtime C sources. |
 | `--runtime-lib <lib>` | Link a prebuilt runtime instead of recompiling it. |
-| `--lld` | Call `lld-link` / `ld.lld` directly. Needs `--runtime-lib`. |
+| `--lld` | Call [`lld-link`](https://lld.llvm.org/) / `ld.lld` directly. Needs `--runtime-lib`. |
 | `--cpu <name\|native>`, `--features <+a,-b>` | Target CPU and features. |
 | `--target <triple>` | Target triple. Non-x86 targets only support `--emit-ir`. |
 | `--link-arg <arg>` | Extra linker argument (repeatable). |
@@ -96,7 +96,7 @@ The view modes show only the files you pass as inputs; the runtime and the stand
 
 ## Running with the JIT
 
-`--run` executes `main` in process through ORC LLJIT instead of writing an object and linking. The exit code of `main` is the exit code of `djinnc`. It needs `--runtime-lib` and the host target, and it drops everything `main` cannot reach before compiling.
+`--run` executes `main` in process through [ORC LLJIT](https://llvm.org/docs/ORCv2.html) instead of writing an object and linking. The exit code of `main` is the exit code of `djinnc`. It needs `--runtime-lib` and the host target, and it drops everything `main` cannot reach before compiling.
 
 ```bash
 djinnc app.djinn --run --runtime-lib build/runtime/djinn_runtime.lib
@@ -135,8 +135,8 @@ Libraries, `libs:`, `native-libs:` and `--lib-dir` are covered in [Library Compi
 
 | Variable | Effect |
 |---|---|
-| `DJINN_CLANG` | clang executable used to link. |
-| `DJINN_LLD_LINK` | `lld-link` executable (Windows `--lld`). |
+| `DJINN_CLANG` | [clang](https://clang.llvm.org/) executable used to link. |
+| `DJINN_LLD_LINK` | [`lld-link`](https://lld.llvm.org/) executable (Windows `--lld`). |
 | `DJINN_LD_LLD` | `ld.lld` executable (Linux `--lld`). |
 | `DJINN_CRT_DIR`, `DJINN_DYNAMIC_LINKER` | Startup files and loader for Linux `--lld`. |
 | `DJINN_STD_DIR` | Location of `std/`. |
