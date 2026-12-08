@@ -20,7 +20,7 @@ when doing compilation through source code
 | `likely(bool)` | Marks a branch as likely to be taken (branch prediction hint). |
 | `unlikely(bool)` | Marks a branch as unlikely to be taken (branch prediction hint). |
 | `typeof(Expression)` | Returns the type of an expression at compile time without evaluating it. |
-| `atomic_load(T* address)` | Atomically reads the value (sequentially consistent). |
+| `atomic_load(T* address)` | Atomically reads the value ([sequentially consistent](https://llvm.org/docs/Atomics.html#sequentiallyconsistent)). |
 | `atomic_store(T* address, T value)` | Atomically writes the value. |
 | `atomic_swap(T* address, T value)` | Atomically replaces the value and returns the previous one. |
 | `atomic_add / atomic_sub (T* address, T value)` | Atomic read-modify-write; returns the previous value. T must be an integer. |
@@ -32,8 +32,8 @@ when doing compilation through source code
 
 ## Atomic operations
 
-The `atomic_*` intrinsics compile straight to LLVM atomic instructions (`atomicrmw`, `cmpxchg`, `load atomic`,
-`store atomic`, `fence`), all sequentially consistent, so they need no runtime library. `T` is an integer of 8 to 64
+The `atomic_*` intrinsics compile straight to LLVM atomic instructions ([`atomicrmw`](https://llvm.org/docs/LangRef.html#i-atomicrmw), [`cmpxchg`](https://llvm.org/docs/LangRef.html#i-cmpxchg), `load atomic`,
+`store atomic`, [`fence`](https://llvm.org/docs/LangRef.html#fence-instruction)), all [sequentially consistent](https://llvm.org/docs/Atomics.html#sequentiallyconsistent), so they need no runtime library. `T` is an integer of 8 to 64
 bits or a pointer; the arithmetic and bitwise forms take integers only. Anything else is error `E3059`.
 
 ```djinn

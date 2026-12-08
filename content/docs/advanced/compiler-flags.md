@@ -2,20 +2,20 @@
 title: Optimization & Build Flags
 ---
 
-This page explains what `djinnc` does to make a program fast, which flags it passes to LLVM, clang and the linker,
+This page explains what `djinnc` does to make a program fast, which flags it passes to [LLVM](https://llvm.org/), [clang](https://clang.llvm.org/) and the linker,
 and what can surprise you. Everything here describes the compiler as it is today.
 
 ## How a build works
 
-`djinnc` does not call `clang -O2` on your code. It builds LLVM IR itself, runs LLVM's optimization pipeline on
-it through the C API, and writes an object file. clang (or `lld` with `--lld`) is only used afterwards, to link
+`djinnc` does not call `clang -O2` on your code. It builds [LLVM IR](https://llvm.org/docs/LangRef.html) itself, runs LLVM's optimization pipeline on
+it through the C API, and writes an object file. [clang](https://clang.llvm.org/) (or [`lld`](https://lld.llvm.org/) with `--lld`) is only used afterwards, to link
 that object with the runtime.
 
 | Stage | Done by | Controlled by |
 | --- | --- | --- |
 | Range analysis, async elision, constant evaluation | `djinnc` | `-O`, `--no-range-opt`, `--no-async-elision` |
-| IR optimization (inlining, loop and scalar passes) | LLVM pass pipeline | `-O0` … `-Oz` |
-| Machine code generation | LLVM backend | `-O`, `--cpu`, `--features`, `--target` |
+| IR optimization (inlining, loop and scalar passes) | [LLVM pass pipeline](https://llvm.org/docs/NewPassManager.html) | `-O0` … `-Oz` |
+| Machine code generation | [LLVM backend](https://llvm.org/docs/CodeGenerator.html) | `-O`, `--cpu`, `--features`, `--target` |
 | Floating-point semantics | `djinnc` (IR) and LLVM | `--ieee754`, `--fp-env` |
 | Linking with the runtime | `clang`, `lld-link` or `ld.lld` | `--lld`, `--link-arg`, `-g`, `DJINN_*` variables |
 
@@ -68,7 +68,7 @@ and later `-O2` (or the `-O` level you gave) while the program runs. Both need t
 with round-to-nearest and no observable exception flags. See [IEEE 754](/docs/types/numbers#ieee-754) for the
 revisions and the strict environment.
 
-**`--ieee754=none` is not a normal optimization level.** It lets LLVM assume there are no NaN values and no
+**`--ieee754=none` is not a normal optimization level.** It lets [LLVM](https://llvm.org/docs/LangRef.html#fast-math-flags) assume there are no NaN values and no
 infinities, ignore the sign of zero, reassociate operations and fuse `a * b + c` into one rounding, and it
 may flush subnormal numbers to zero. A comparison such as `x != x` or a check for infinity can be removed,
 and results can differ between `-O` levels and between CPUs. The setting applies to the code you compile, including the generics of other libraries that are instantiated in
@@ -112,7 +112,7 @@ in results.
 information. The web target also treats `-g` as a debug build (indented HTML, no long-lived caching of the
 runtime). `--tiered` does not support `-g`.
 
-On Windows the linker always receives debug options (`-g` for clang, `/debug` for `lld-link`), so a Windows
+On Windows the linker always receives debug options (`-g` for [clang](https://clang.llvm.org/), `/debug` for [`lld-link`](https://lld.llvm.org/)), so a Windows
 executable carries a `.pdb` even without `-g`. With `/debug`, `lld-link` does not remove unreferenced code or
 merge identical functions by default, so Windows binaries are larger than the same build on Linux.
 
@@ -122,9 +122,9 @@ You can see and extend these with `--link-arg`.
 
 | Target | Tool | Flags `djinnc` adds |
 | --- | --- | --- |
-| Linux | `clang` | `-fuse-ld=lld -lm`, `-g` with `-g`; `-O2` only when it compiles the runtime sources (no `--runtime-lib`) |
+| Linux | [`clang`](https://clang.llvm.org/) | `-fuse-ld=lld -lm`, `-g` with `-g`; `-O2` only when it compiles the runtime sources (no `--runtime-lib`) |
 | Windows | `clang` | `-g`, `-fuse-ld=lld`, `-Wl,/defaultlib:legacy_stdio_definitions`, `/subsystem:windows,/entry:mainCRTStartup` with `--windowed` |
-| Windows with `--lld` | `lld-link` | `/subsystem:console` (or `windows` with `--windowed`), `/defaultlib:msvcrt`, `/defaultlib:legacy_stdio_definitions`, `/debug` |
+| Windows with `--lld` | [`lld-link`](https://lld.llvm.org/) | `/subsystem:console` (or `windows` with `--windowed`), `/defaultlib:msvcrt`, `/defaultlib:legacy_stdio_definitions`, `/debug` |
 | Linux with `--lld` | `ld.lld` | `--eh-frame-hdr`, the C runtime start files, `-lc -lm` |
 | Android | NDK clang | `-lm -llog -landroid`; `-shared -Wl,-u,ANativeActivity_onCreate` for a `.so` |
 | WebAssembly | `wasm-ld` | `--no-entry --export=main --stack-first -z stack-size=1048576 --initial-memory=16777216 --gc-sections --fatal-warnings`, `--strip-debug` without `-g` |
@@ -145,9 +145,9 @@ for a generic CPU, so `--cpu` does not affect it.
 | `-ffunction-sections -fdata-sections` | all runtime objects | One section per function and variable, so a link with `--gc-sections` (`/OPT:REF` on Windows) can drop what a program does not use. It changes size only, never behavior. `djinnc` does not pass `--gc-sections` itself: add it with `--link-arg` when you want it. |
 | `-fno-strict-aliasing` | our C code (not `yyjson`) | The runtime handles memory that Djinn code wrote with other types, so the optimizer must not assume that pointers of different types never alias. It costs a little speed and removes a class of miscompiles. |
 | `-fwrapv` | our C code (not `yyjson`) | Signed integer overflow in the runtime wraps instead of being undefined behavior. This is not the same as Djinn's default, which stops on overflow; the runtime uses explicit overflow checks where a size must not wrap. | Without `--runtime-lib`, `djinnc` compiles the runtime sources
-together with your program at `-O2` using clang's default C standard.
+together with your program at `-O2` using [clang](https://clang.llvm.org/)'s default C standard.
 
-Because the runtime is a precompiled library of native objects, LLVM cannot inline its functions into your code:
+Because the runtime is a precompiled library of native objects, [LLVM](https://llvm.org/) cannot inline its functions into your code:
 a call into the runtime is a real call.
 
 The runtime's own checks (`DJINN_ASSERT`) are always on, in every build. They are cheap, and removing them
@@ -160,7 +160,7 @@ up to 64 freed frames of each size class (64-byte steps, up to 2048 bytes) on fr
 starts many short tasks does not call `malloc` for each one.
 
 A frame on a free list is never returned to the allocator until the scheduler shuts down. That is fine for
-speed but it hides bugs from AddressSanitizer and valgrind: a use after free, a double free, a resume of a
+speed but it hides bugs from [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html) and valgrind: a use after free, a double free, a resume of a
 coroutine that was already destroyed, and an overflow of a few bytes past the frame (the block is rounded up to
 its class). When the runtime is compiled under AddressSanitizer, or with `-DDJINN_NO_FRAME_CACHE`, the cache is
 not compiled in and every frame goes straight to `malloc` and `free` with its exact size, so those bugs are
@@ -205,13 +205,13 @@ with `--harden=<level>` or `harden:` in `djinn.proj`; `on` is a shortcut for `st
 
 | Protection | Where | What it stops | Cost |
 | --- | --- | --- | --- |
-| `sspstrong` stack protector on every function | Djinn code, Linux (not Android yet: its guard lives in a TLS slot that needs per-architecture module flags) | A stack buffer overflow overwriting the return address: the canary changes and the program aborts | About 1–2%; frames with arrays or taken addresses only |
+| [`sspstrong`](https://llvm.org/docs/LangRef.html#function-attributes) stack protector on every function | Djinn code, Linux (not Android yet: its guard lives in a TLS slot that needs per-architecture module flags) | A stack buffer overflow overwriting the return address: the canary changes and the program aborts | About 1–2%; frames with arrays or taken addresses only |
 | `-z relro -z now` | link, Linux and Android | Overwriting the GOT (the table of addresses of dynamic functions such as `printf`) to redirect a call | Slightly slower startup: all symbols resolve at load |
 | `-z noexecstack` | link, Linux and Android | Running injected code from the stack | None |
 | `-pie` | link, Linux (with `clang` or `--lld`) and Android (not for `-shared`) | A fixed load address: ASLR moves the program too | Negligible on 64-bit |
-| `-fcf-protection=full` (x86-64) or `-mbranch-protection=standard` (arm64), and the matching module flags in Djinn code | Linux, Android, C runtime and Djinn code | Jumping into the middle of a function: Intel CET (`endbr64`) or ARM BTI/PAC markers on indirect-call targets | Under 1%; the markers are no-ops on CPUs without the feature |
+| [`-fcf-protection=full`](https://clang.llvm.org/docs/ClangCommandLineReference.html#cmdoption-clang-fcf-protection) (x86-64) or `-mbranch-protection=standard` (arm64), and the matching module flags in Djinn code | Linux, Android, C runtime and Djinn code | Jumping into the middle of a function: Intel CET (`endbr64`) or ARM BTI/PAC markers on indirect-call targets | Under 1%; the markers are no-ops on CPUs without the feature |
 | Control Flow Guard (`cfguard` + `/guard:cf`) | Windows, `strict` only | An indirect call to an address that is not a function start | Small. Checked on this repo: the table has the functions and `--run` (the JIT) still works |
-| ShadowCallStack (`shadowcallstack`, `+reserve-x18`) | Android arm64, `strict` only | A return address overwritten on the stack: returns use a separate stack in `x18` | Small; reserves a register |
+| [ShadowCallStack](https://clang.llvm.org/docs/ShadowCallStack.html) (`shadowcallstack`, `+reserve-x18`) | Android arm64, `strict` only | A return address overwritten on the stack: returns use a separate stack in `x18` | Small; reserves a register |
 | `-fstack-protector-strong -fstack-clash-protection` | C runtime, non-Windows | Same canary for the runtime; probes so a large frame cannot skip the guard page | About 1% |
 | `-D_FORTIFY_SOURCE=3` | C runtime, non-Windows | Overflow in `memcpy`, `snprintf` and similar when the size is known | Small; needs optimization |
 
@@ -234,14 +234,14 @@ level; hardened programs have not been run on an Android arm64 device. Plan and 
 ## Sanitizers
 
 `--sanitize=address|undefined|thread` (a comma list; `address` and `thread` cannot be combined, `off` clears it)
-or `sanitize:` in `djinn.proj` instruments the program for debugging. It needs the `clang` driver to link, so it is
+or `sanitize:` in `djinn.proj` instruments the program for debugging. It needs the [`clang`](https://clang.llvm.org/) driver to link, so it is
 not available for WebAssembly, Android or `--lld`. It is also an error with `--run`, since the compiler has no
 sanitizer runtime, and `--run` refuses a library built with `address` or `thread` (see
 [libraries](/docs/advanced/libraries#hardened-and-sanitized-libraries)).
 
 | Sanitizer | What it instruments | Notes |
 | --- | --- | --- |
-| `address` | Djinn code (an `asan` pass after the optimizer) and the runtime when it is compiled from source | Heap and stack overflows, use after free. The coroutine frame cache turns itself off. Not available on Windows: the sanitizer's `malloc` thunks clash with the dynamic UCRT the runtime links against |
+| [`address`](https://clang.llvm.org/docs/AddressSanitizer.html) | Djinn code (an `asan` pass after the optimizer) and the runtime when it is compiled from source | Heap and stack overflows, use after free. The coroutine frame cache turns itself off. Not available on Windows: the sanitizer's `malloc` thunks clash with the dynamic UCRT the runtime links against |
 | `thread` | Djinn code (`tsan`) and the runtime when compiled from source | Data races. Not available on Windows |
 | `undefined` | The C runtime only | Djinn integer arithmetic is already checked, so there is nothing more to instrument in Djinn code |
 

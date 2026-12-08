@@ -5,7 +5,7 @@ title: Atomics
 ## Overview
 
 `std::sys` provides `atomic<T>`, `atomic_bool` and `Atomics.fence()`. They are thin wrappers over the
-[atomic intrinsics](/docs/std/instrinsic#atomic-operations): every method inlines to a single LLVM atomic instruction,
+[atomic intrinsics](/docs/std/instrinsic#atomic-operations): every method inlines to a single [LLVM atomic instruction](https://llvm.org/docs/Atomics.html),
 with no call into the runtime, so they work the same in native, runtime and JIT builds.
 
 ```djinn
@@ -44,4 +44,4 @@ i32 main() {
 
 ## Ordering
 
-Every operation is sequentially consistent. `Atomics.fence()` emits a full memory barrier.
+Every operation is [sequentially consistent](https://llvm.org/docs/Atomics.html#sequentiallyconsistent). `Atomics.fence()` emits a full memory barrier.

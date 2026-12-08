@@ -15,7 +15,7 @@ import std::debug;
 | Method | Description |
 |---|---|
 | `Debug.assert(bool condition, i8* message)` | If `condition` is false, prints the message with the file, line and column of the call, then stops the program. |
-| `Debug.pause()` | Triggers a debugger breakpoint (the `debugtrap` intrinsic). Without an attached debugger the program stops. |
+| `Debug.pause()` | Triggers a debugger breakpoint (the [`debugtrap` intrinsic](https://llvm.org/docs/LangRef.html#llvm-debugtrap-intrinsic)). Without an attached debugger the program stops. |
 
 `Debug.assert` takes the location of its call from the compiler (the `[Location]` parameter), so the caller passes only
 the condition and the message.

@@ -3,13 +3,13 @@ title: Get Started
 description: What Djinn is, and the order in which to learn it.
 ---
 
-Djinn is a compiled, statically typed language with a familiar C-like syntax. It compiles to native code through LLVM, has no garbage collector and no hidden runtime cost, and the compiler itself is written in Djinn.
+Djinn is a compiled, statically typed language with a familiar C-like syntax. It compiles to native code through [LLVM](https://llvm.org/), has no garbage collector and no hidden runtime cost, and the compiler itself is written in Djinn.
 
 ## Why Djinn?
 
-- **Fast** — Direct LLVM IR code generation with the usual `-O1`..`-O3` pipeline, attributes that map to LLVM attributes, and a range analysis that feeds the optimizer.
+- **Fast** — Direct [LLVM IR](https://llvm.org/docs/LangRef.html) code generation with the usual `-O1`..`-O3` pipeline, attributes that map to [LLVM attributes](https://llvm.org/docs/LangRef.html#function-attributes), and a range analysis that feeds the optimizer.
 - **Memory safe without a GC** — Immutable by default, move semantics, `Disposable` cleanup at the end of scope, a borrow checker and bounds-checked strings and arrays. Raw pointers need `unsafe`.
-- **Async built in** — A function that returns `task<T>` and awaits becomes an LLVM coroutine driven by the runtime's event loop; the `async` keyword is optional.
+- **Async built in** — A function that returns `task<T>` and awaits becomes an [LLVM coroutine](https://llvm.org/docs/Coroutines.html) driven by the runtime's event loop; the `async` keyword is optional.
 - **Errors are values** — `throws`, `try` and `switch` return plain values. There is no unwinding.
 - **Compile-time programming** — `constexpr`, `consteval`, hygienic macros and reflection that costs nothing when unused.
 - **C interop** — Call C libraries through `extern "C"` blocks.

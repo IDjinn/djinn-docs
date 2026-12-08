@@ -15,7 +15,7 @@ curl -fsSL https://github.com/IDjinn/djinn/releases/latest/download/install.sh |
 irm https://github.com/IDjinn/djinn/releases/latest/download/install.ps1 | iex         # Windows
 ```
 
-The installer asks whether to also install the VS Code extension (a checkbox on Windows, a prompt on Linux) and registers an auto update (cron on Linux, a scheduled task on Windows, every 6 hours). Linking a program needs `clang` on `PATH` (or set `DJINN_CLANG`).
+The installer asks whether to also install the VS Code extension (a checkbox on Windows, a prompt on Linux) and registers an auto update (cron on Linux, a scheduled task on Windows, every 6 hours). Linking a program needs [`clang`](https://clang.llvm.org/) on `PATH` (or set `DJINN_CLANG`).
 
 On Windows there is also a setup wizard, `djinn-<tag>-windows-x86_64-setup.exe` (per user, no administrator rights): checkboxes for the VS Code extension, auto update and PATH, and an entry in *Apps > Installed apps* to uninstall. `/VERYSILENT /TASKS="extension,autoupdate,addtopath"` installs unattended.
 
@@ -56,10 +56,10 @@ djinnc hello.djinn -o hello --std
 
 `djinnc` is written in Djinn, so building it needs an existing `djinnc` (the *seed*): any release, or `stage0-final`.
 
-- **LLVM 21** with the C API shared library (`LLVM-C.dll` on Windows, `libLLVM-C.so` on Linux), on `PATH` (or `LD_LIBRARY_PATH`) when `djinnc` runs.
-- **clang** on `PATH`, used to link.
+- **[LLVM 21](https://llvm.org/)** with the C API shared library (`LLVM-C.dll` on Windows, `libLLVM-C.so` on Linux), on `PATH` (or `LD_LIBRARY_PATH`) when `djinnc` runs.
+- **[clang](https://clang.llvm.org/)** on `PATH`, used to link.
 - **Bash** for the helper scripts (Git Bash on Windows).
-- Optional, for `--lld`: `lld-link` on Windows (from a Visual Studio developer shell, so `LIB` is set) or `ld.lld` on Linux.
+- Optional, for `--lld`: [`lld-link`](https://lld.llvm.org/) on Windows (from a Visual Studio developer shell, so `LIB` is set) or `ld.lld` on Linux.
 
 From the repository root:
 

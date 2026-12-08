@@ -140,4 +140,4 @@ TypeInfo and TypeInfoExt globals use `LinkOnceODR` linkage with COMDAT groups. T
 | Type boxed (variadics, `object` cast) | **16 bytes** (TypeInfo) |
 | Type with `[Reflect]` or `--reflect-all` | **16 bytes + field/method tables** |
 
-TypeInfo globals are only generated when needed. LLVM's optimizer strips unreferenced globals.
+TypeInfo globals are only generated when needed. [LLVM's optimizer](https://llvm.org/docs/Passes.html) strips unreferenced globals.

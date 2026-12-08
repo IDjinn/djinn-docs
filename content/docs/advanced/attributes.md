@@ -197,7 +197,7 @@ The `Location` struct contains:
 
 ## `[Llvm(...)]` Escape Hatch
 
-For advanced users, raw LLVM attribute strings can be passed directly:
+For advanced users, raw [LLVM](https://llvm.org/) attribute strings can be passed directly:
 
 ```djinn
 struct Util {
@@ -219,18 +219,18 @@ i32 pure(i32 x) {
 
 ## Implicit Attributes
 
-The compiler automatically applies certain LLVM attributes based on language semantics:
+The compiler automatically applies certain [LLVM attributes](https://llvm.org/docs/LangRef.html#function-attributes) based on language semantics:
 
 | Attribute | Applied To | Reason |
 |-----------|-----------|--------|
-| `nounwind` | All Djinn functions | Djinn has no exception mechanism |
-| `mustprogress` | Functions proven to finish | No loop, no recursion, no suspension, and every call reaches only such functions |
+| [`nounwind`](https://llvm.org/docs/LangRef.html#function-attributes) | All Djinn functions | Djinn has no exception mechanism |
+| [`mustprogress`](https://llvm.org/docs/LangRef.html#langref-mustprogress) | Functions proven to finish | No loop, no recursion, no suspension, and every call reaches only such functions |
 
 `mustprogress` lets LLVM assume a function returns or acts observably, so it may remove a call whose result is unused.
 The compiler only adds it where it can prove it: a function with a `while`, `do`/`while` or `for` loop, a recursion, a
 `spawn`, an `async` body, a call to an `extern` function or to a library function, string interpolation, boxing into
 `object`, reflection, or a value that needs `destroy()` never gets it, and neither does any function that calls one of
-those. `willreturn` is never implied, because a panic (overflow, bounds check) ends the process instead of returning;
+those. [`willreturn`](https://llvm.org/docs/LangRef.html#langref-willreturn) is never implied, because a panic (overflow, bounds check) ends the process instead of returning;
 write `[WillReturn]` yourself when that is what you mean.
 
 ## Pointer Promises
@@ -312,22 +312,22 @@ struct Math {
 
 | Attribute | Targets | Parameters | LLVM |
 |-----------|---------|------------|------|
-| `ForceInline` | Function, Method | - | `alwaysinline` |
+| `ForceInline` | Function, Method | - | [`alwaysinline`](https://llvm.org/docs/LangRef.html#function-attributes) |
 | `Target` | Function, Method | `i8* features` (`"avx2, fma"`) | `"target-features"`; a call from code without them needs `unsafe`, see [SIMD](/docs/std/simd#cpu-features) |
 | `Simd` | Function, Method | `i8* operation` | the body is generated as vector code (`std::simd`) |
-| `NoInline` | Function, Method | - | `noinline` |
-| `NoReturn` | Function, Method | - | `noreturn` |
-| `Hot` | Function, Method | - | `hot` |
-| `Cold` | Function, Method | - | `cold` |
-| `NoSync` | Function, Method | - | `nosync` |
-| `NoUnwind` | Function, Method | - | `nounwind` |
-| `WillReturn` | Function, Method | - | `willreturn` |
-| `NoRecurse` | Function, Method | - | `norecurse` |
-| `Dereferenceable` | Parameter, Function, Method, return value | `i64 bytes` | `dereferenceable` |
-| `DereferenceableOrNull` | Parameter, Function, Method, return value | `i64 bytes` | `dereferenceable_or_null` |
-| `NoUndef` | Parameter, Function, Method, return value | - | `noundef` |
-| `NoFree` | Parameter, Function, Method | - | `nofree` |
-| `Align` | Struct, Field, Parameter, Function, Method | `i32 value` | alignment |
+| `NoInline` | Function, Method | - | [`noinline`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `NoReturn` | Function, Method | - | [`noreturn`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `Hot` | Function, Method | - | [`hot`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `Cold` | Function, Method | - | [`cold`](https://llvm.org/docs/LangRef.html#attr-cold) |
+| `NoSync` | Function, Method | - | [`nosync`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `NoUnwind` | Function, Method | - | [`nounwind`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `WillReturn` | Function, Method | - | [`willreturn`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `NoRecurse` | Function, Method | - | [`norecurse`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `Dereferenceable` | Parameter, Function, Method, return value | `i64 bytes` | [`dereferenceable`](https://llvm.org/docs/LangRef.html#attr-dereferenceable) |
+| `DereferenceableOrNull` | Parameter, Function, Method, return value | `i64 bytes` | [`dereferenceable_or_null`](https://llvm.org/docs/LangRef.html#attr-dereferenceable-or-null) |
+| `NoUndef` | Parameter, Function, Method, return value | - | [`noundef`](https://llvm.org/docs/LangRef.html#attr-noundef) |
+| `NoFree` | Parameter, Function, Method | - | [`nofree`](https://llvm.org/docs/LangRef.html#function-attributes) |
+| `Align` | Struct, Field, Parameter, Function, Method | `i32 value` | [alignment](https://llvm.org/docs/LangRef.html#attr-align) |
 | `intrinsic` | Struct | - | compile-time |
 | `NoMangle` | Function, Struct | - | skip mangling |
 | `Deprecated` | All | `i8* message` | - |

@@ -250,7 +250,7 @@ f64 tenth = 0.1;
 f64 c = tenth.fma(10.0, -1.0); // 5.55e-17, while tenth * 10.0 - 1.0 is exactly 0.0
 ```
 
-`--ieee754=none` gives up conformance for speed: every float operation gets LLVM's fast-math flags
+`--ieee754=none` gives up conformance for speed: every float operation gets [LLVM's fast-math flags](https://llvm.org/docs/LangRef.html#fast-math-flags)
 (reassociation, contraction into `fma`, no NaN, no infinities, no signed zeros) and subnormals may be
 flushed to zero. Results can change with the optimization level and the target.
 
@@ -261,7 +261,7 @@ flags, so it may fold `1.0 / 3.0` at compile time or delete a division whose res
 
 `--fp-env=strict` gives the program the dynamic attributes of IEEE 754 (rounding direction, clause 4) and
 its status flags (clause 7): every operation uses the rounding mode set at run time and keeps its
-exceptions observable. The generated code uses LLVM's `llvm.experimental.constrained.*` operations and
+exceptions observable. The generated code uses LLVM's [`llvm.experimental.constrained.*`](https://llvm.org/docs/LangRef.html#constrained-floating-point-intrinsics) operations and
 the `strictfp` attribute; `<`, `<=`, `>` and `>=` are signaling comparisons and `==`/`!=` are quiet.
 
 ```djinn

@@ -152,6 +152,6 @@ The compiler evaluates `constexpr` and `consteval` code with a tree-walking inte
 
 1. **Evaluate**: expression results travel in two registers chosen by the static type, and locals live in one flat frame stack per call
 2. **Write back**: the result replaces the expression in the AST as a literal, so code generation does no lookup and reads of `constexpr` variables become literals too
-3. **Emit**: the constant goes straight into the LLVM IR, and a compile-time `if` keeps only the branch that was taken
+3. **Emit**: the constant goes straight into the [LLVM IR](https://llvm.org/docs/LangRef.html), and a compile-time `if` keeps only the branch that was taken
 
 Structs of integers, floats, `bool` and text can be built and read during evaluation, and extern math functions marked `[Foldable]` (such as the `libm` wrappers behind `Math.sqrt`) are called on the host. This allows loops, recursion and branching at compile time while keeping the evaluation bounded.

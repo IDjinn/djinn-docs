@@ -4,7 +4,7 @@ title: Async / Await
 
 ## Overview
 
-Djinn supports async functions and `await` expressions for writing asynchronous code. Under the hood, async functions compile to LLVM coroutines that are
+Djinn supports async functions and `await` expressions for writing asynchronous code. Under the hood, async functions compile to [LLVM coroutines](https://llvm.org/docs/Coroutines.html) that are
 fully optimized by the backend — in many cases resulting in **zero overhead** after inlining and coroutine elision.
 
 ```djinn
@@ -73,7 +73,7 @@ task<i32> main() {
 
 | Rule | Description |
 |---|---|
-| Return type | task<T> for any T (task<void> for none). The LLVM return type is ptr (the coroutine handle). |
+| Return type | task<T> for any T (task<void> for none). The [LLVM](https://llvm.org/) return type is ptr (the coroutine handle). |
 | Parameters | Same as regular functions. All parameter types are supported. |
 | Contracts | In "ensure", "result" is the T of the task. |
 | Interfaces | An interface declares the method as task<T>; an async method implements it. |
@@ -215,7 +215,7 @@ A function keeps its coroutine, and gets no warning, when the task itself can be
 ### Tail-recursive cycles
 
 A recursion is converted when it can run in constant stack: every call from one member of the cycle to another is
-`return await g(...)`, so codegen turns it into a guaranteed tail call (LLVM `musttail`) and no level stays on the
+`return await g(...)`, so codegen turns it into a guaranteed tail call (LLVM [`musttail`](https://llvm.org/docs/LangRef.html#i-call)) and no level stays on the
 stack. The whole cycle is converted or none of it, and only when all of these hold:
 
 - no member suspends (the same rules as above) and every other `await` targets a function that never suspends;
@@ -300,7 +300,7 @@ task<i32> main() {
 
 ## Performance
 
-Djinn's async implementation uses LLVM's native coroutine intrinsics (`coro.id`, `coro.begin`, `coro.suspend`, etc.). At optimization level `-O2`, the LLVM backend applies:
+Djinn's async implementation uses [LLVM's native coroutine intrinsics](https://llvm.org/docs/Coroutines.html) (`coro.id`, `coro.begin`, `coro.suspend`, etc.). At optimization level `-O2`, the LLVM backend applies:
 
 | Pass | Effect |
 |---|---|
@@ -326,7 +326,7 @@ is no limit on how many coroutines wait at the same time.
 
 ## Implementation Details
 
-Each async function generates the following LLVM IR structure:
+Each async function generates the following [LLVM IR](https://llvm.org/docs/LangRef.html) structure:
 
 ```
 entry:
@@ -376,7 +376,7 @@ await.ready:
   call void @llvm.coro.destroy(ptr %handle)
 ```
 
-Functions are marked with the `presplitcoroutine` attribute so the LLVM coroutine passes can process them.
+Functions are marked with the [`presplitcoroutine`](https://llvm.org/docs/Coroutines.html) attribute so the LLVM coroutine passes can process them.
 
 ## task<T>
 
@@ -391,7 +391,7 @@ i32 value = await pending;
 
 ### Coroutine Primitives
 
-The low-level `coro` struct in `std::builtin` provides direct access to LLVM coroutine intrinsics:
+The low-level `coro` struct in `std::builtin` provides direct access to [LLVM coroutine intrinsics](https://llvm.org/docs/Coroutines.html):
 
 ```djinn
 import std::builtin;

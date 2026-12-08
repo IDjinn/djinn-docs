@@ -738,6 +738,52 @@ kbd {
 
 .prose a code { color: inherit; }
 
+/* A term explained by another project's documentation (LLVM, Clang): a dotted underline, a small link mark and a
+   tooltip that says where it leads. */
+.prose a.ref-link {
+  position: relative;
+  font-weight: inherit;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--fd-muted-foreground);
+  text-decoration-thickness: 1px;
+}
+.prose a.ref-link:hover { opacity: 1; text-decoration-style: solid; text-decoration-color: var(--fd-foreground); }
+.ref-mark {
+  display: inline-flex;
+  margin-left: 2px;
+  vertical-align: super;
+  color: var(--fd-muted-foreground);
+}
+.ref-mark svg { width: 10px; height: 10px; }
+.prose a.ref-link:hover .ref-mark { color: var(--fd-foreground); }
+.prose a.ref-link::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  width: max-content;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 1px solid var(--fd-border);
+  border-radius: 6px;
+  background: var(--fd-popover);
+  color: var(--fd-popover-foreground);
+  box-shadow: 0 4px 12px #0000001a;
+  font-family: var(--font-sans, inherit);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 2px);
+  transition: opacity 120ms, transform 120ms;
+}
+.prose a.ref-link:hover::after,
+.prose a.ref-link:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+
 /* ---- tables ------------------------------------------------------------------------------------------------------ */
 
 .table-wrap {

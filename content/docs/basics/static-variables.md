@@ -99,7 +99,7 @@ A text field that is not a literal is an error, as is a struct not built with a 
 | Feature | `static` | `constexpr` |
 |---------|----------|-------------|
 | Mutable | Yes (with `mut`) | No |
-| Runtime access | Yes (LLVM global) | Inlined at compile time |
+| Runtime access | Yes ([LLVM global](https://llvm.org/docs/LangRef.html#global-variables)) | Inlined at compile time |
 | Address-takeable | Yes | No |
 | Use case | Global state, counters | Constants, config values |
 

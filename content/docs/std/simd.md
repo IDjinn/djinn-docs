@@ -21,7 +21,7 @@ i32 main() {
 }
 ```
 
-Every operation marked `[Simd]` is generated as LLVM vector code: SSE/AVX on x86, NEON on AArch64, SIMD128 on
+Every operation marked `[Simd]` is generated as [LLVM vector code](https://llvm.org/docs/LangRef.html#vector-type): SSE/AVX on x86, NEON on AArch64, SIMD128 on
 WebAssembly (with `--features +simd128`), and plain scalar code where the CPU has no SIMD. The Djinn body of each
 operation is its definition: it runs where there is no vector form (16-bit float lanes) and gives the same results. The
 JavaScript target (`--target web`) has no `std::simd`; `--target wasm` does.
