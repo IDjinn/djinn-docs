@@ -1,4 +1,4 @@
 {
   "title": "Standard Library",
-  "pages": ["index", "built-in-types", "collections", "constraints", "console", "debug", "logger", "filesystem", "socket", "http", "atomic", "simd", "instrinsic", "spectre", "cli"]
+  "pages": ["index", "built-in-types", "collections", "constraints", "console", "debug", "logger", "time", "filesystem", "socket", "http", "http-server", "json", "xml", "hashing", "security", "atomic", "simd", "instrinsic", "spectre", "cli"]
 }

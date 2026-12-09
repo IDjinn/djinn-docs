@@ -58,6 +58,64 @@ interface Addition<T> {
 }
 ```
 
+### IFormatable<T>
+
+Requires a type to format itself, usually into a `string`. It is declared in the core, so it needs no import.
+
+```djinn
+interface IFormatable<T> {
+    T format();
+}
+```
+
+`string_builder.append_formatted<T>(T value) where T : IFormatable<string>` appends what a value formats to:
+
+```djinn
+struct Point : IFormatable<string> {
+    i32 x;
+    i32 y;
+
+    string format() {
+        return $"({this.x}, {this.y})";
+    }
+}
+
+mut string_builder out = string_builder();
+Point p = { .x = 1, .y = 2 };
+out.append_formatted(p);   // (1, 2)
+```
+
+### IFormatInto
+
+Requires a type to write itself into a `string_builder`, without allocating a string of its own. It is in
+`std::text`.
+
+```djinn
+interface IFormatInto {
+    void format_into(string_builder* out);
+}
+```
+
+`string_builder.append_into<T>(T value) where T : IFormatInto` calls it; prefer it to `append_formatted` when the text
+goes straight into a builder.
+
+```djinn
+struct Pair : IFormatInto {
+    i32 a;
+    i32 b;
+
+    void format_into(string_builder* out) {
+        out.append_i64((i64)this.a);
+        out.append_char(':');
+        out.append_i64((i64)this.b);
+    }
+}
+
+mut string_builder out = string_builder();
+Pair pair = { .a = 1, .b = 2 };
+out.append_into(pair);   // 1:2
+```
+
 ### Serializable<TOut>
 
 Requires a type to convert itself into a serialized form.

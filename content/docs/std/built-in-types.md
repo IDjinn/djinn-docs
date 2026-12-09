@@ -72,6 +72,30 @@ f32 minPos = f32.MIN_POSITIVE;  // 1.17549435e-38
 | `f32` | 3.40282347e+38 | -3.40282347e+38 | 1.17549435e-38 | 1.19209290e-7 |
 | `f64` | 1.7976931348623157e+308 | -1.7976931348623157e+308 | 2.2250738585072014e-308 | 2.2204460492503131e-16 |
 
+### min, max and clamp
+
+Every integer and float type has `min`, `max` and `clamp` as methods:
+
+```djinn
+i64 wait = remaining.min(250);        // at most 250
+i32 percent = value.clamp(0, 100);
+f64 ratio = x.clamp(0.0, 1.0);         // NaN stays NaN
+```
+
+For floats `min` and `max` follow the IEEE 754 revision the program selects (see the compiler flags).
+
+### ByteSize
+
+`ByteSize` in `std::sys` is an amount of memory or data, so a limit in KiB is never read as bytes (as `Duration` does
+for time). Units are binary: a KiB is 1024 bytes.
+
+| Member | Description |
+|---|---|
+| `ByteSize.zero()`, `from_bytes(i64)`, `from_kib(i64)`, `from_mib(i64)`, `from_gib(i64)` | `constexpr` |
+| `as_bytes() → i64`, `as_kib()`, `as_mib()` | whole units, rounded down |
+| `is_zero()` | |
+| `==`, `<`, `<=`, `>`, `>=`, `+`, `-` | |
+
 ### Size Types
 
 | Type | Alias | Description |
