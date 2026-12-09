@@ -51,4 +51,4 @@ limits and measurements use it. Only the difference between two instants means s
 |---|---|
 | `Clock.unix_millis() → i64` | milliseconds since 1970-01-01 00:00:00 UTC; it jumps when the system clock is set |
 
-`Instant` and `Clock` are native only.
+`Instant` and `Clock` work on the native and WebAssembly targets.
