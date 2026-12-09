@@ -10,10 +10,12 @@ Attributes provide metadata to the compiler about how code should be compiled. T
 [AttributeName]
 [AttributeName(value)]
 [AttributeName(key = value)]
+[AttributeName(key: value)]
 [AttributeName(value1, key = value2)]
 ```
 
-Attributes use PascalCase naming and support positional and named arguments. Values can be integers, floats, strings, or booleans.
+Attributes use PascalCase naming and support positional and named arguments. A named argument is written `key = value`
+or `key: value`; both mean the same. Values can be integers, floats, strings, or booleans.
 
 ## Defining Attributes
 
@@ -37,6 +39,20 @@ attribute Location(AttributeTarget.Field | AttributeTarget.Parameter | Attribute
 ```
 
 The `attribute` keyword is a contextual keyword — valid only at top-level declarations.
+
+A field of an attribute can have a default, used when the attribute leaves the argument out:
+
+```djinn
+attribute Argument {
+    str name;
+    i32 index = -1;
+}
+
+[Argument(name: "output")]   // index is -1
+```
+
+Your own attributes are read at runtime through [reflection](/docs/advanced/reflection): each `FieldInfo.attrs[i].payload`
+points to the attribute's values. [`std::cli`](/docs/std/cli) is built this way.
 
 ## Function / Method Attributes
 

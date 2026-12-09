@@ -105,6 +105,17 @@ struct Player {
 
 The compiler generates a `TypeInfoExt` global for `Player` with field info (names, offsets, typeIds) and method info.
 
+### Reflecting type arguments
+
+`[ReflectTypeArguments]` on a generic struct reflects every type argument it is instantiated with, and every type
+reachable from them (fields, variant payloads, pointers, type arguments). The user of the generic does not write
+`[Reflect]`:
+
+```djinn
+[ReflectTypeArguments]
+struct commands<T> { T value; }   // commands<MyCommands> reflects MyCommands and its payloads
+```
+
 ### Reflection Mode
 
 Control via `.proj` file:
