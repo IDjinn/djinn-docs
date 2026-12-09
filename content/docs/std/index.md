@@ -21,13 +21,14 @@ Namespaces are flat: `std::types` is one namespace, not `types` inside `std`.
 | **Collections** | `array`, `map`, `set`, `bag`, `stack`, `queue`, `priority_queue`, `ring_buffer`, `bitset`, `linked_list`, `slice`, `range`, `Sorting`. See [Collections](/docs/std/collections). |
 | **Memory** | `arena`, `pool`, `allocator`, `owner<T>`, `shared<T>`. See [Ownership](/docs/types/ownership). |
 | **Text** | `string_builder`, `Text`, `Numbers`, `Chars`, string methods (`split`, `replace`, `repeat`, `toUpper`, `parseI64`, ...), `interner`. |
-| **Encoding and hashing** | `byte_buffer`, `Hex`, `Base64`, `Hash` (FNV-1a, xxHash64, SHA-256), CSV and TOML readers. |
+| **Encoding and hashing** | `byte_buffer`, `Hex`, `Base64`, `Hash` (FNV-1a, xxHash64, SHA-256, HMAC-SHA256). See [Hashing](/docs/std/hashing). |
+| **Formats** | JSON reader and `JsonWriter`, `xml_reader`/`xml_writer`, CSV and TOML readers. See [JSON](/docs/std/json) and [XML](/docs/std/xml). |
 | **Filesystem** | Validated `Path`, `Directory`, `File`. See [Filesystem](/docs/std/filesystem). |
-| **System** | `Console`, `io`, `Debug`, `Logger`, `libc`, `Atomic`, `Math`, `process`, panic hooks. See [Console](/docs/std/console), [Debug](/docs/std/debug), [Logger](/docs/std/logger), [Atomics](/docs/std/atomic) and [Intrinsics](/docs/std/instrinsic). |
+| **System** | `Console`, `io`, `Debug`, `Logger`, `libc`, `Atomic`, `Math`, `process`, panic hooks, `Duration`, `Instant` and `Clock` ([Time](/docs/std/time)). See [Console](/docs/std/console), [Debug](/docs/std/debug), [Logger](/docs/std/logger), [Atomics](/docs/std/atomic) and [Intrinsics](/docs/std/instrinsic). |
 | **Terminal UI** | `Spectre`: styling, tables, trees, prompts and progress bars. See [Spectre](/docs/std/spectre). |
-| **Networking** | Async sockets and `HttpClient`. See [Socket](/docs/std/socket) and [HTTP](/docs/std/http). |
+| **Networking** | Async sockets, `HttpClient`, the HTTP/1.1 server `HttpServer`, `HttpStatus` and `Url`. See [Socket](/docs/std/socket), [HTTP](/docs/std/http) and [HTTP server](/docs/std/http-server). |
 | **SIMD** | `Vector<T, N>` and CPU features. See [SIMD](/docs/std/simd). |
-| **Utilities** | `json`, `version`. |
+| **Utilities** | `version`. |
 
 ## Reading order
 

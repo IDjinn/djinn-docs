@@ -5,7 +5,8 @@ title: HTTP
 ## Overview
 
 `HttpClient` in `std::net` makes HTTP and HTTPS requests. A request is a task: it never blocks the calling thread.
-Redirects are followed, and the system's TLS and certificates are used.
+Redirects are followed, and the system's TLS and certificates are used. To answer requests, see
+[HTTP server](/docs/std/http-server); it also covers `HttpStatus` and `Url`.
 
 ```djinn
 import std::net;
