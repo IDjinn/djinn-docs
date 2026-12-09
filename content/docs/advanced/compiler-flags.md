@@ -184,7 +184,7 @@ compiler:
   fp-env: "default"
   harden: "standard"     # off, basic, standard, strict ("on" means standard)
   gc-sections: true      # drop unused code and data at link time
-  sanitize: "undefined"  # address, undefined, thread (a comma list); off by default
+  sanitize: "undefined"  # address, undefined, thread, fuzzer (a comma list); off by default
 ```
 
 A flag on the command line always wins over the project (`-O3`, `--cpu`, `--features`, `--no-range-opt`,
@@ -233,7 +233,7 @@ level; hardened programs have not been run on an Android arm64 device. Plan and 
 
 ## Sanitizers
 
-`--sanitize=address|undefined|thread` (a comma list; `address` and `thread` cannot be combined, `off` clears it)
+`--sanitize=address|undefined|thread|fuzzer` (a comma list; `address` and `thread` cannot be combined, `off` clears it)
 or `sanitize:` in `djinn.proj` instruments the program for debugging. It needs the [`clang`](https://clang.llvm.org/) driver to link, so it is
 not available for WebAssembly, Android or `--lld`. It is also an error with `--run`, since the compiler has no
 sanitizer runtime, and `--run` refuses a library built with `address` or `thread` (see
@@ -244,11 +244,54 @@ sanitizer runtime, and `--run` refuses a library built with `address` or `thread
 | [`address`](https://clang.llvm.org/docs/AddressSanitizer.html) | Djinn code (an `asan` pass after the optimizer) and the runtime when it is compiled from source | Heap and stack overflows, use after free. The coroutine frame cache turns itself off. Not available on Windows: the sanitizer's `malloc` thunks clash with the dynamic UCRT the runtime links against |
 | `thread` | Djinn code (`tsan`) and the runtime when compiled from source | Data races. Not available on Windows |
 | `undefined` | The C runtime only | Djinn integer arithmetic is already checked, so there is nothing more to instrument in Djinn code |
+| `fuzzer` | Djinn code (LLVM's `sancov-module`: edge counters, the PC table, comparison operands, stack depth, as clang's `-fsanitize=fuzzer`) and the runtime when compiled from source | Links [libFuzzer](https://llvm.org/docs/LibFuzzer.html) without its `main` (see below). Linux executables only; usually with `address` |
+
+### Fuzzing with libFuzzer
+
+With `fuzzer` the program keeps its own `main` and hands the process arguments and a function that takes one input to
+`LLVMFuzzerRunDriver`; libFuzzer then runs as it would from the command line (corpus directories, `-max_len`,
+`-dict`, `-fork`, ...). Returning 0 keeps the input as a candidate for the corpus; a crash, a sanitizer report, a panic
+(such as an integer overflow in checked code) or an `abort` is saved as `crash-<hash>`.
+
+```djinn
+extern "C" {
+    i32 LLVMFuzzerRunDriver(ptr<i32> argc, ptr<ptr<ptr<i8>>> argv, ptr callback);
+    i32 __djinn_args_count();
+    ptr<i8> __djinn_args_item(i32 index);
+}
+
+unsafe i32 one(ptr<u8> data, u64 size) {
+    str input = { .data = (i8*)data, .length = (size)size };
+    // parse 'input' and check what must hold
+    return 0;
+}
+
+i32 main() {
+    unsafe {
+        mut i32 count = __djinn_args_count();
+        mut ptr<ptr<i8>> items = (ptr<ptr<i8>>)__djinn_alloc_zeroed(((u64)count + 1u) * 8u);
+        for (mut i32 i = 0; i < count; i = i + 1) {
+            items[i] = __djinn_args_item(i);
+        }
+        return LLVMFuzzerRunDriver(&count, &items, &one);
+    }
+}
+```
+
+```bash
+DJINN_SANITIZE=address,fuzzer-no-link bash tools/build_runtime.sh --out build/runtime-fuzz
+djinnc fuzz.djinn -o fuzz --sanitize=fuzzer,address -O1 --runtime-lib build/runtime-fuzz/libdjinn_runtime.a
+./fuzz corpus/ -max_len=4096
+```
+
+A library the target uses (the std included) gets coverage only when it is built with the same `--sanitize`. The
+repository's own fuzzers, and how they run around the clock, are in `fuzz/` (its `README.md`).
 
 With `--runtime-lib` the prebuilt runtime is not instrumented, and `djinnc` warns: build it with
 `DJINN_SANITIZE=address tools/build_runtime.sh`. `_FORTIFY_SOURCE` is left out of a sanitized build because the
 checked `memcpy` and the sanitizer would report the same overflow twice. Only the object code is checked on Windows
-(`--emit-asm` shows the `__asan_*` calls); a run with the address sanitizer was not possible there.
+(`--emit-asm` shows the `__asan_*` calls); a run with the address sanitizer was not possible there. On Linux the module
+constructors the sanitizers add (they register the instrumented globals and the coverage counters) go in `.init_array`.
 
 ## Dropping unused code
 
