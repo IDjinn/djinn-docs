@@ -21,7 +21,7 @@ import std::security;
 | `SecureMemory.wipe(i8* data, size length)` | `unsafe`; overwrites the bytes with zeros, kept even when the memory is freed right after |
 | `SecureMemory.constant_time_equals(str expected, str received) → bool` | the time depends only on the length of `received`: not on the secret's bytes, its length, or where the two differ |
 
-Both run in the C runtime: wiping uses `SecureZeroMemory` (Windows) or `explicit_bzero` (Linux, Android, BSDs), and
+Both run in the C runtime: wiping uses `SecureZeroMemory` (Windows) or `explicit_bzero` (glibc, BSDs; volatile stores elsewhere), and
 both sit behind a compiler barrier (an empty `asm` that clobbers memory), so no optimization of Djinn code or of the
 runtime can undo them. They are not available on the JavaScript target.
 
