@@ -29,7 +29,7 @@ str text = out.as_str();   // <?xml version="1.0" encoding="UTF-8"?><user id="7"
 | `start_element(str name) → bool` | false for a name XML does not accept |
 | `attribute(str name, str value) → bool` | only right after `start_element` |
 | `text(str)` | escapes `&`, `<`, `>` (and CR) |
-| `cdata(str) → bool` | a `]]>` inside is split over two sections |
+| `cdata(str) → bool` | the text is sanitized like `text`, and a `]]>` inside is split over two sections, so it cannot close the section early |
 | `comment(str) → bool` | false for `--` or a trailing `-` |
 | `end_element() → bool` | `<a/>` when the element is empty |
 | `depth()`, `is_complete()`, `as_str()`, `to_string()` | |
@@ -77,3 +77,6 @@ expanded except the predefined ones and character references. A document cannot 
 expand into a huge text ("billion laughs").
 
 Namespaces get no special handling: `a:b` is a plain name.
+
+Text, attribute values and comments are scanned 16 or 32 bytes at a time with SIMD (SSE2/AVX2 on x86-64, NEON on
+AArch64) to find the next byte that needs work; other targets use a byte loop with the same result.

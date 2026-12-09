@@ -25,22 +25,14 @@ string tag = Hash.hmac_sha256_hex("secret key", "message");
 | `sha256_hex(str) → string` | the digest as lowercase hex |
 | `hmac_sha256(str key, str data, byte_buffer* digest)` | appends the 32-byte HMAC-SHA256 tag (RFC 2104) |
 | `hmac_sha256_hex(str key, str data) → string` | the tag as lowercase hex |
-| `same_bytes(str, str) → bool` | compares in a time that depends only on the lengths |
 
 FNV-1a and xxHash64 are not cryptographic: an attacker can make inputs that collide.
 
 ## Checking a tag
 
-Compare tags, tokens and other secrets with `same_bytes`, not `==`. `==` stops at the first different byte, so the time
-it takes tells an attacker how much of a forged tag was right.
-
-```djinn
-byte_buffer expected = byte_buffer();
-Hash.hmac_sha256(key, payload, &expected);
-if (!Hash.same_bytes(expected.as_str(), received_tag)) {
-    return false;
-}
-```
+Compare tags, tokens and other secrets with `SecureMemory.constant_time_equals` from
+[`std::security`](/docs/std/security), not `==`: `==` stops at the first different byte, so the time it takes tells an
+attacker how much of a forged tag was right.
 
 ## Encodings
 

@@ -35,7 +35,9 @@ A span with microsecond precision, so a number of seconds is never read as milli
 ## Instant
 
 A point on the monotonic clock. It never goes back and does not follow changes to the wall clock, so timeouts, rate
-limits and measurements use it. Only the difference between two instants means something.
+limits and measurements use it. Only the difference between two instants means something, so `Instant` is an opaque
+type over the clock's microseconds (`struct Instant : opaque i64`): the raw count is read only with a cast, and since
+opaque types keep only `==` and `!=`, ordering is `is_before`/`is_after`.
 
 | Member | Description |
 |---|---|
@@ -43,7 +45,8 @@ limits and measurements use it. Only the difference between two instants means s
 | `elapsed() → Duration` | the time since this instant |
 | `since(Instant earlier) → Duration` | negative when `earlier` is later |
 | `plus(Duration) → Instant` | |
-| `==`, `<`, `<=`, `>`, `>=` | |
+| `is_before(Instant)`, `is_after(Instant)` | strict ordering |
+| `==`, `!=` | |
 
 ## Clock
 
