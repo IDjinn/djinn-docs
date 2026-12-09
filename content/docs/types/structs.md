@@ -26,6 +26,27 @@ struct mut Cursor {
 
 When every field of a struct is declared `mut` one by one, the compiler reports warning `E6007` and suggests `struct mut` instead.
 
+## Field Defaults
+
+A field can have a default value, used when an initializer leaves the field out:
+
+```djinn
+struct Options {
+    str output = "build/";
+    i32 jobs = 4;
+    Level level = Level::Full;
+    bool verbose;
+}
+
+Options a = { .jobs = 8 };    // output "build/", level Full, verbose false
+```
+
+A default must be a compile-time constant (a literal, a constant expression, or an enum variant without a payload),
+otherwise the compiler reports error `E3099`. Generic structs cannot have field defaults yet (also `E3099`).
+
+Reflection marks fields that have a default (`FieldInfo` flag `FIELD_DEFAULT`), and `TypeInfoExt.defaults` points to
+an instance holding every default.
+
 ## Initialization
 
 ### Brace Initializer (positional)
