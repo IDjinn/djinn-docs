@@ -19,13 +19,16 @@ import std::security;
 | Function | Description |
 |---|---|
 | `SecureMemory.wipe(i8* data, size length)` | `unsafe`; overwrites the bytes with zeros, kept even when the memory is freed right after |
-| `SecureMemory.constant_time_equals(str, str) → bool` | the time depends only on the lengths, never on where the bytes first differ |
+| `SecureMemory.constant_time_equals(str expected, str received) → bool` | the time depends only on the length of `received`: not on the secret's bytes, its length, or where the two differ |
 
 Both run in the C runtime: wiping uses `SecureZeroMemory` (Windows) or `explicit_bzero` (Linux, Android, BSDs), and
 both sit behind a compiler barrier (an empty `asm` that clobbers memory), so no optimization of Djinn code or of the
 runtime can undo them. They are not available on the JavaScript target.
 
-Lengths are not hidden: compare values of a fixed length (tags, digests), or hash variable-length ones first.
+Pass the secret (the right tag, the stored token) as `expected` and what arrived as `received`. Every byte of
+`received` is read even when the lengths differ: past the end of `expected` the index is masked to its first byte
+instead of branched on, and the length mismatch is folded into the result arithmetically. So the time tells the sender
+only the length they sent. The functions are never inlined, so not even link-time optimization sees through them.
 
 ## Checking a tag
 
