@@ -21,6 +21,21 @@ i32 main() {
 
 Variants are written without parentheses, both in the declaration and where they are used. An enum cannot carry a payload: declaring one with data, such as `Text(i8*)`, is error `E3011`. Variants that carry data belong to a [`union`](#variants-with-payload).
 
+## Listing the Variants
+
+`values()` of an enum without payload is an array of all its variants, in declaration order. Its length is a compile-time constant:
+
+```djinn
+enum Color { Red, Green, Blue }
+
+struct Colors { const i32 COUNT = (i32)Color.values().length; }
+
+arr<Color> all = Color.values();
+bool warm = [Color::Red].contains(color);
+```
+
+`contains` over constant elements does not build the array: the compiler compares the value with the constants directly. Enums without payload satisfy `Hashable` and `Equatable`, and have `hash()`.
+
 ## Variants with Values and `parseValue`
 
 A variant can be given an integer value. `Enum::parseValue(value)` converts an `i64` back to the variant that has that value:
