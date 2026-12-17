@@ -154,7 +154,7 @@ no longer need a `destroy()` call.
 memory, so a literal typed `str` allocates nothing and a `string` can be viewed as a `str` without a copy.
 
 `str` belongs to the core library, so comparing (`==`, `!=`, `switch`), indexing, `str.view(data, length)` (unsafe),
-`str.EMPTY` and `toCString()` work without the standard library too.
+`slice(start, length)`, `startsWith`, `endsWith`, `str.EMPTY` and `toCString()` work without the standard library too.
 
 ```djinn
 str view = "abc";           // static, no allocation
