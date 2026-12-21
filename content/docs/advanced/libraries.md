@@ -53,7 +53,7 @@ Import a library after `namespace`: an `import` above it does not expose the nam
 
 ## The standard library as a `.djlib`
 
-`--std` links `<lib dir>/std.djlib` when that file exists. Otherwise `std` is compiled from source.
+`--std` links `<lib dir>/std.djlib` when that file exists. Without one there, a build for the host links the one installed with the compiler (`lib/std.djlib`, or `lib/debug/std.djlib` for a debug build), unless `--std-dir`, `DJINN_STD_DIR` or `--sanitize` asks for the sources. When there is none, `std` is compiled from source, and only its errors are shown, not its warnings.
 
 ```bash
 bash tools/build_std.sh djinnc build/libs/std.djlib --runtime-dir runtime --runtime-lib <runtime lib>
