@@ -22,7 +22,7 @@ interface Hashable {
 }
 ```
 
-All primitive types (`i8` through `u64`, `f32`, `f64`), `str`, `string`, `i8*`, and `arr<T>` implement `Hashable` by default.
+All primitive types (`i8` through `u64`, `f32`, `f64`), `str`, `string`, and `arr<T>` implement `Hashable` by default.
 
 ### Comparable<T>
 
@@ -46,7 +46,32 @@ interface Equatable<T> {
 }
 ```
 
-Implemented by default for `str`, `string`, `i8*`, and `arr<T>`.
+Implemented by default for `str`, `string`, and `arr<T>`. To use a C string as a key, convert it with `str.fromC(pointer)`.
+
+### INumber, ISigned, IIntegral, IFloat
+
+What the numbers have in common. Every integer and floating-point type implements `INumber`; `IIntegral` is for the
+integers, `IFloat` for the floating-point types, and `ISigned` for the ones that can be negative.
+
+```djinn
+T largest<T>(T a, T b) where T : INumber {
+    return a.max(b);
+}
+```
+
+| Interface | Members |
+|---|---|
+| `INumber` | `min`, `max`, `clamp`, `abs`, `sign`, `isBetween`, `isZero`, `isPositive`, `isNegative` |
+| `IIntegral` | `isEven`, `isOdd`, `isPowerOfTwo`, `countOnes`, `leadingZeros`, `trailingZeros`, `rotateLeft`, `rotateRight`, `ZERO`, `ONE`, `BITS`, `MIN_VALUE`, `MAX_VALUE` |
+| `IFloat` | `sqrt`, `lerp`, `round`, `floor`, `isInteger`, `isNear`, `isNaN`, `ZERO`, `ONE` |
+
+```djinn
+i32 port = 70000.clamp(1, 65535);   // 65535
+bool even = 4.isEven();             // true
+f64 side = 9.0.sqrt();              // 3.0
+```
+
+A struct that declares the operators can implement them too, and gets the methods: `impl INumber for Money;`.
 
 ### Addition<T>
 

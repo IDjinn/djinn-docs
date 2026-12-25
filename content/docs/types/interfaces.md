@@ -57,6 +57,71 @@ impl Hashable for u64 {
 }
 ```
 
+An `impl` with nothing to add needs no body, and one `impl` can list several interfaces and types:
+
+```djinn
+impl Named, Sized for Pet, Toy;
+```
+
+A number of the language can also be declared like a struct. `struct i32 : IIntegral;` is the same as `impl IIntegral for i32;`.
+
+## Extending an interface
+
+An interface can extend others. A type that implements it implements them too:
+
+```djinn
+interface Named {
+    i32 id();
+}
+
+interface Ranked : Named {
+    i32 rank();
+}
+```
+
+## Default methods
+
+A method with a body is a default. A type that does not write the method gets it:
+
+```djinn
+interface Shape {
+    i32 sides();
+    i32 corners() => this.sides();
+}
+
+struct Square : Shape { i32 sides() => 4; }              // corners() is 4
+struct Star : Shape { i32 sides() => 10; i32 corners() => 5; }
+```
+
+## The implementing type
+
+A type parameter with no argument stands for the type that implements the interface. By convention it is called `TSelf`:
+
+```djinn
+interface Copyable<TSelf> {
+    TSelf copy() { return (TSelf)this; }
+}
+
+struct Point { i32 x; }
+impl Copyable for Point;   // copy() returns a Point
+```
+
+`(TSelf)this` is the value itself. For an [opaque type](/docs/types/aliases) the result is still opaque.
+
+## Constants
+
+A constant is computed for each type, and a type can replace it:
+
+```djinn
+interface Shape<TSelf> {
+    const i32 SIDES = 4;
+    const i32 DOUBLE = TSelf.SIDES * 2;
+}
+
+struct Square : Shape { }                           // Square.DOUBLE is 8
+struct Hexagon : Shape { const i32 SIDES = 6; }     // Hexagon.DOUBLE is 12
+```
+
 ## Generic interfaces
 
 Interfaces can take type parameters and declare operators:

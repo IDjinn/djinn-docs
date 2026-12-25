@@ -13,6 +13,7 @@ title: Language Server
 - Completion for members (`.`), `::` scopes, imports, locals, globals, keywords and types.
 - Signature help.
 - Document and workspace symbols, and folding ranges.
+- The numbers (`i32`), the intrinsics (`sizeof`, `float_bits`) and the names of `type_trait` have a definition and documentation too, and a type shows the members it gets from its interfaces.
 - Semantic highlighting for identifiers and builtin types.
 - [Documentation comments](../basics/documentation-comments) (`///` and `/** */`) with XML tags: hover, completion, signature help, diagnostics and rename.
 
