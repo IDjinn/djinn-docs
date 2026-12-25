@@ -72,6 +72,18 @@ f32 minPos = f32.MIN_POSITIVE;  // 1.17549435e-38
 | `f32` | 3.40282347e+38 | -3.40282347e+38 | 1.17549435e-38 | 1.19209290e-7 |
 | `f64` | 1.7976931348623157e+308 | -1.7976931348623157e+308 | 2.2250738585072014e-308 | 2.2204460492503131e-16 |
 
+### Bits and Bytes
+
+`Bits` and `Bytes` are amounts of bits and of bytes. They are [opaque types](/docs/types/aliases): one is not accepted
+where the other, or a plain number, is expected.
+
+```djinn
+Bits size = i32.BITS;              // 32 bits
+Bytes bytes = size.toBytes();      // 4 bytes
+u64 number = bytes.count();        // 4
+Bytes total = bytes + (Bytes)100;  // 104 bytes
+```
+
 ### min, max and clamp
 
 Every integer and float type has `min`, `max` and `clamp` as methods:
@@ -276,7 +288,7 @@ struct TypeInfo {
 }
 ```
 
-Runtime type metadata available via the `typeof` intrinsic. The `kind` field encodes the category: `0` = integer, `1` = float, `2` = pointer.
+Runtime type metadata available via the `typeof` intrinsic. The `kind` field encodes the category; compare it with the constants of `TypeInfoKind`, such as `TypeInfoKind.FLOAT`.
 
 ### object
 

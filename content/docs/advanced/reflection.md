@@ -13,7 +13,7 @@ struct TypeInfo {
     i32 id;      // FNV-1a hash of type name (deterministic)
     i32 size;    // byte size of the type
     i8* name;    // null-terminated type name string
-    u8 kind;     // 0=int, 1=float, 2=ptr, 3=struct, 4=uint, 5=str, 6=string
+    u8 kind;     // a constant of TypeInfoKind, such as TypeInfoKind.STRUCT
 }
 ```
 
