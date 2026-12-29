@@ -33,6 +33,9 @@ i32 value = maybe ?? -1;
 - `a ??= b` assigns `b` only when `a` is null.
 - `v!.member` unwraps and accesses a member. It is an error on a value that is not nullable.
 
+`default(T?)` is present and holds the default of `T`: `default(i32?)` is `0`, not `null`. This is also what a generic
+`default(T)` gives when `T` is optional. For a nullable pointer, `default(T*?)` is `null`.
+
 ## Nullable pointers
 
 `T*?` is `optional<T*>` and uses the pointer itself (null means absent), so it costs no extra space.

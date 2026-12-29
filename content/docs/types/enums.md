@@ -21,6 +21,10 @@ i32 main() {
 
 Variants are written without parentheses, both in the declaration and where they are used. An enum cannot carry a payload: declaring one with data, such as `Text(i8*)`, is error `E3011`. Variants that carry data belong to a [`union`](#variants-with-payload).
 
+An enum has no default. `default(E)` is an error (`E3100`), also when a generic `default(T)` is instantiated with an
+enum, because the zero value does not have to be a variant. Write the variant you want. The same holds for unions,
+except one shaped like an optional (one variant with a value and one without), whose default holds the default value.
+
 ## Listing the Variants
 
 `values()` of an enum without payload is an array of all its variants, in declaration order. Its length is a compile-time constant:
