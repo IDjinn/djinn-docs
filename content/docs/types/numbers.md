@@ -281,6 +281,33 @@ give bit-for-bit identical results on every target, because contraction and reas
 and each operation rounds exactly as the standard says. Library functions such as `sin` or `pow` come
 from the platform's C library and are not covered by this guarantee.
 
+## Comparing floating-point numbers
+
+Most decimal fractions have no exact binary form, so results are rounded: `0.1 + 0.2` is not `0.3`. Compare them with a
+tolerance, with the methods of `f32` and `f64`:
+
+| Method | True when |
+| --- | --- |
+| `a.isNear(b)` | the difference is at most `NEAR_TOLERANCE` of the larger number: `1e-9` for `f64`, `1e-6` for `f32` |
+| `a.isNear(b, tolerance)` | the difference is at most `tolerance` |
+| `a.isNearRelative(b, relative, absolute)` | the difference is at most `relative` times the larger number, or at most `absolute` |
+| `a.isExactly(b)` | the two values are the same |
+
+```djinn
+f64 sum = 0.1 + 0.2;
+bool same = sum.isNear(0.3);   // true
+```
+
+An infinite number is only near itself, and NaN is near nothing.
+
+> **Warning: precision of `isNear(b, tolerance)`.** The difference is itself computed from rounded values, so a value
+> at the limit may fall outside it: `(1.1).isNear(1.0, 0.1)` is `false`, as the difference is `0.10000000000000009`.
+> The tolerance also does not follow the size of the numbers: `10000000000000000.0` and `10000000000000002.0` are
+> neighbours and are not near with `0.000001`, while `1e-20` and `2e-20` are. Use it when you know the scale of the
+> values; otherwise use `isNear(b)` or `isNearRelative`.
+
+`isNear(b)` has no absolute floor, so only zero is near zero. To compare with zero, give a tolerance.
+
 ## Non-Zero Types
 
 The `n` suffix declares an integer type that cannot hold the value `0`. The domain of `iNn` is

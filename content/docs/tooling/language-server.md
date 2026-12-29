@@ -19,6 +19,14 @@ title: Language Server
 
 Symbol navigation uses its own tolerant scanner, not the compiler, so it keeps working while the file has errors. Member lookups follow the inferred type of the receiver; when it cannot be inferred, references and rename skip that access.
 
+## Formatting and switch completion
+
+**Format Document** indents `.djinn` code and fixes brace placement: `{` joins its header, `} else` is one line, and a `}` that ends a block of several lines gets its own. It also writes `if (`, `) {` and `operator < (`. Only white space changes. Where statements start comes from the compiler's parser, run in a child process; a file it cannot read, and the bodies of macros, are left as they are.
+
+The hint `redundant-braces` marks an `if` without `else` whose block is a single `return`, `break`, `continue` or `throw`, and offers to remove the braces.
+
+Typing `value.switch` on an enum or a union completes into every variant: a switch expression where a value is expected, `switch (value)` for an enum used as a statement, and an `if` chain of `is` for a union used as a statement.
+
 ## Building
 
 ```bash
