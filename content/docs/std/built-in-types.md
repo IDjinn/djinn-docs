@@ -72,6 +72,11 @@ f32 minPos = f32.MIN_POSITIVE;  // 1.17549435e-38
 | `f32` | 3.40282347e+38 | -3.40282347e+38 | 1.17549435e-38 | 1.19209290e-7 |
 | `f64` | 1.7976931348623157e+308 | -1.7976931348623157e+308 | 2.2250738585072014e-308 | 2.2204460492503131e-16 |
 
+`char` has constants for the characters that are hard to see or to type: control characters (`NULL`, `TAB`, `LF`,
+`CR`, `ESCAPE`, `NEXT_LINE`, ...), spaces (`SPACE`, `NO_BREAK_SPACE`, `IDEOGRAPHIC_SPACE`, ...), the zero-width
+characters (`ZERO_WIDTH_SPACE`, `ZERO_WIDTH_JOINER`, `WORD_JOINER`), line breaks (`LINE_SEPARATOR`,
+`PARAGRAPH_SEPARATOR`), text direction marks (`RIGHT_TO_LEFT_OVERRIDE`, ...), `BOM` and `REPLACEMENT`.
+
 ### Bits and Bytes
 
 `Bits` and `Bytes` are amounts of bits and of bytes. They are [opaque types](/docs/types/aliases): one is not accepted
