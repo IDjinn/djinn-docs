@@ -21,14 +21,29 @@ for arg in "$@"; do
   esac
 done
 
+# The API reference is generated from the documentation comments of the standard library's sources: DJINN_STD points at
+# a std/ folder, otherwise it is fetched from the compiler's repository (DJINN_STD_REF, default master).
+api="site/build/api"
+if [ -n "${DJINN_STD:-}" ]; then
+  rm -rf "$api"
+  mkdir -p "$api"
+  cp -r "$DJINN_STD"/. "$api"
+else
+  rm -rf site/build/djinn
+  git clone --quiet --depth 1 --filter=blob:none --sparse --branch "${DJINN_STD_REF:-master}" \
+    https://github.com/IDjinn/djinn site/build/djinn
+  git -C site/build/djinn sparse-checkout set std
+  api="site/build/djinn/std"
+fi
+
 djinnc site -o site/build/docs-site $release
 djinnc site -o site/build/public/app --target web
 rm -rf out
-site/build/docs-site --out out --public site/build/public
+site/build/docs-site --out out --public site/build/public --api "$api"
 cp site/build/public/*.js out/
 if [ -d site/public ]; then cp -r site/public/. out/; fi
-site/build/docs-site --page /404 --public out > out/404.html
+site/build/docs-site --page /404 --public out --api "$api" > out/404.html
 
 if [ -n "$serve" ]; then
-  exec site/build/docs-site --serve "${PORT:-3000}" --public out
+  exec site/build/docs-site --serve "${PORT:-3000}" --public out --api "$api"
 fi

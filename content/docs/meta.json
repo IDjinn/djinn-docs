@@ -12,6 +12,7 @@
     "advanced",
     "---Standard library---",
     "std",
+    "api",
     "---Tooling---",
     "tooling"
   ]
