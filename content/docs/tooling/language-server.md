@@ -27,6 +27,22 @@ The hint `redundant-braces` marks an `if` without `else` whose block is a single
 
 Typing `value.switch` on an enum or a union completes into every variant: a switch expression where a value is expected, `switch (value)` for an enum used as a statement, and an `if` chain of `is` for a union used as a statement.
 
+## Hints on shorter forms
+
+The compiler also points at code that has a shorter form. These are hints: the build is not affected.
+
+| Code | Reports | Quick fix |
+| --- | --- | --- |
+| `E6028` | a zero cast to a pointer, `(ptr)0`, where `null` says it | yes |
+| `E6029` | a variable declared only to be returned by the next statement | yes, unless a comment would be lost |
+| `E6030` | three or more elements of an array written one by one right after it is declared: use `[a, b, c]` | no |
+| `E6031` | a `"..."` literal with a line break inside its quotes: write `\n` | yes |
+| `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | no |
+
+The language server adds `naming`, for the C# conventions: PascalCase for types, functions, methods, properties, public
+fields, constants and variants, and camelCase for private fields, parameters and locals. Turn it off in `djinn.editor`
+with `lint-disable: naming`.
+
 ## Building
 
 ```bash
