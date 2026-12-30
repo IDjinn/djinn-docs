@@ -195,9 +195,22 @@ struct ApiXml {
                             out.append(word);
                             out.append("`");
                         } else if (href.length > 0) {
-                            out.append("<");
+                            // <see href="url">label</see> is a link with that label; <see href="url"/> shows the url
+                            mut str label = "";
+                            if (!Txt.ends(tag, "/>")) {
+                                mut i32 close = Chars.find(xml, "</see", i);
+                                if (close < 0) {
+                                    close = n;
+                                }
+                                label = ApiXml.markdown(Chars.part(xml, i, close), links);
+                                i32 end_tag = Chars.find(xml, ">", close);
+                                i = end_tag < 0 ? n : end_tag + 1;
+                            }
+                            out.append("[");
+                            out.append(label.length > 0 ? label : href);
+                            out.append("](");
                             out.append(href);
-                            out.append(">");
+                            out.append(")");
                         }
                     } else if (Txt.starts(tag, "<paramref ") || Txt.starts(tag, "<typeparamref ")) {
                         out.append("`");
