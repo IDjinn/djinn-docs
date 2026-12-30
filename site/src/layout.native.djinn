@@ -214,7 +214,8 @@ struct Layout {
         str absolute = Txt.cat(Site.ORIGIN, markdown);
         str prompt = Txt.replace(Txt.cat3("Read ", absolute, ", I want to ask questions about it."), " ", "+");
         Node menu = Node.element("div").attr("class", "action-menu");
-        menu.child(Layout.menu_link(Txt.cat(Site.SOURCE, page.file), "github", "Open in GitHub"));
+        str source = Txt.starts(page.file, "https://") ? page.file : Txt.cat(Site.SOURCE, page.file);
+        menu.child(Layout.menu_link(source, "github", "Open in GitHub"));
         menu.child(Layout.menu_link(absolute, "file", "View as Markdown"));
         menu.child(Layout.menu_link(Txt.cat("https://chatgpt.com/?hints=search&q=", prompt), "external", "Open in ChatGPT"));
         menu.child(Layout.menu_link(Txt.cat("https://claude.ai/new?q=", prompt), "external", "Open in Claude"));

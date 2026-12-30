@@ -9,8 +9,8 @@ switch, the mobile menu, live examples and the code editor) are `[Client]` islan
 
 ## Requirements
 
-`djinnc` 0.9 or newer, with the `ui` and `ui_macros` libraries (`install.sh --ui`), and a POSIX shell (Git Bash on
-Windows).
+`djinnc` 0.9 or newer, with the `ui` and `ui_macros` libraries (`install.sh --ui`), a POSIX shell (Git Bash on
+Windows) and `git`, which fetches the standard library for the API reference.
 
 ## Build and preview
 
@@ -22,6 +22,16 @@ site/build.sh --release        # an optimized build (does not link with djinnc 0
 
 `out/` holds one `index.html` per page, `404.html`, the island scripts (`app.js`, `djinn.<hash>.js`), the raw Markdown
 of each page (`/docs/<page>.md`), `llms.txt` and `llms-full.txt`. Any static host can serve it.
+
+## API reference
+
+The pages under `/docs/api` are generated from the XML documentation comments (`///`) of the standard library, one page
+per namespace. Nothing about them is committed here: `site/build.sh` fetches `std/` from the compiler's repository
+(`master`, or `DJINN_STD_REF`), and `DJINN_STD=<path to a std folder>` builds from a local checkout instead.
+
+Every documented type, function and member that is not `private` is listed. The tags used are `summary`, `typeparam`,
+`param`, `returns`, `value`, `exception`, `remarks`, `example` and `seealso`, with `c`, `code`, `see`, `paramref`,
+`typeparamref`, `para` and `list` inside them.
 
 ## Deploy
 
@@ -41,6 +51,7 @@ builds.
 | `site/src/layout.*`     | Sidebar, navbar, table of contents, page actions, code blocks and examples. |
 | `site/src/markdown.*`   | Markdown to UI nodes, with the components below.                            |
 | `site/src/content.*`    | Reads `content/docs`, builds the tree, the search index and `llms.txt`.     |
+| `site/src/api.native.djinn` | The API reference, from the documentation comments of `std`.            |
 | `site/src/highlight.djinn` | Syntax highlighting (Djinn, shell, YAML), shared by the page and the editor. |
 | `site/src/islands.djinn`   | The `[Client]` islands.                                                  |
 | `site/src/examples/`    | Live examples, mounted with `<Example name="..."/>`.                         |

@@ -134,7 +134,7 @@ struct Site {
         return -1;
     }
 
-    static unsafe void add_item(SiteState* s, i32 kind, str label, i32 page, i32 depth) {
+    public static unsafe void add_item(SiteState* s, i32 kind, str label, i32 page, i32 depth) {
         if (s.tree_count == s.tree_capacity) {
             u32 grown = s.tree_capacity * 2 + 16;
             s.tree = (TreeItem*)__djinn_realloc((void*)s.tree, (size_long)(grown * (u32)sizeof(TreeItem)));
@@ -150,11 +150,6 @@ struct Site {
         if (raw.length == 0) {
             printf("docs: cannot read %.*s\n", (i32)file.length, file.data);
             return -1;
-        }
-        if (s.page_count == s.page_capacity) {
-            u32 grown = s.page_capacity * 2 + 16;
-            s.pages = (DocPage*)__djinn_realloc((void*)s.pages, (size_long)(grown * (u32)sizeof(DocPage)));
-            s.page_capacity = grown;
         }
         str text = Txt.replace(raw, "\r", "");
         mut str title = "";
@@ -185,6 +180,16 @@ struct Site {
                 body = Chars.part(text, after, (i32)text.length);
             }
         }
+        return Site.push_page(s, file, url, title, description, body, section);
+    }
+
+    // Adds a page that is already in memory. 'file' is where it comes from: a path of this repository, or a URL.
+    public static unsafe i32 push_page(SiteState* s, str file, str url, str title, str description, str body, str section) {
+        if (s.page_count == s.page_capacity) {
+            u32 grown = s.page_capacity * 2 + 16;
+            s.pages = (DocPage*)__djinn_realloc((void*)s.pages, (size_long)(grown * (u32)sizeof(DocPage)));
+            s.page_capacity = grown;
+        }
         DocPage made = { .url = url, .file = file, .title = title, .description = description, .body = body, .section = section };
         s.pages[s.page_count] = made;
         s.page_count = s.page_count + 1;
@@ -205,6 +210,12 @@ struct Site {
             str name = names.at(i);
             if (Txt.starts(name, "---") && Txt.ends(name, "---") && name.length >= 6) {
                 Site.add_item(s, TreeKind.SEPARATOR, Chars.part(name, 3, (i32)name.length - 3), -1, depth);
+            } else if (name == "api") {
+                // not a folder: generated from the standard library's sources (--api)
+                str sources = Site.argument("--api");
+                if (sources.length > 0) {
+                    ApiDocs.add(s, sources, depth);
+                }
             } else if (name == "index") {
                 i32 page = Site.add_page(s, Txt.cat(dir, "/index.md"), url, section);
                 if (page >= 0) {
