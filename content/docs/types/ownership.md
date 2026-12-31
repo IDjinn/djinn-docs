@@ -182,6 +182,38 @@ string joined = owned + owned;   // operators borrow their operands
 `T* p = &x;` borrows `x` until `p` leaves scope. While the borrow is live, `x` cannot be assigned or moved, and a second
 borrow of a `mut` variable is an error. Only a declaration initialized directly with `&x` is tracked.
 
+### Moving or assigning a borrowed owner
+
+With the `lifetimes` feature, a borrow that was followed through calls and fields also ends when its owner is moved or
+assigned, because the memory it looks at may be freed. Using it afterwards is error `E5003`:
+
+```djinn
+array<i32> a = array<i32>();
+slice<i32> view = a.as_slice();
+eat(a);                  // 'a' is moved
+i32 first = view[0u];    // error: 'view' borrows 'a', which was moved or assigned since
+```
+
+A container that keeps an `allocator` borrows the arena or pool behind it, so it cannot outlive that source (`E5006`):
+
+```djinn
+array<i32> make() {
+    arena region = arena(64u);
+    unsafe {
+        array<i32> made = array<i32>(allocator.from_arena(&region));
+        return made;     // error: cannot return a view of a local variable: 'region' ends with the function
+    }
+}
+```
+
+Not tracked yet: a container that grows while a view of it is alive, `arena.reset()`, and a `T*` field of a `Disposable`
+struct that has no lifetime written.
+
+## Memory sources
+
+`arena` and `pool` implement `MemorySource` (`alloc`, `resize`, `release`), so code can take either of them through a type
+parameter `where S : MemorySource`. `allocator<'a>` chooses the heap, an arena or a pool at run time.
+
 ## owner
 
 `owner<T>` (namespace `std::memory`) is a unique owner of one heap value. It is a Value, so it moves, and it is
