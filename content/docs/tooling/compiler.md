@@ -11,6 +11,8 @@ source -> Lexer -> Parser (AST) -> semantic analysis -> LLVM-C codegen -> object
 
 Objects are written directly through [LLVM](https://llvm.org/) (`LLVMTargetMachineEmitToFile`). The `.ll` file is only written with `--emit-ir`, `--no-link` or `--keep-ir`.
 
+Each stage is described in [Compiler internals](/docs/compiler/lowering), with the [LLVM passes](/docs/compiler/llvm-passes) of each optimization level.
+
 ## Basic usage
 
 ```bash
