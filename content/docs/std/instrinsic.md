@@ -19,6 +19,8 @@ when doing compilation through source code
 | `expect(value, expected)` | Provides branch prediction hint by indicating the expected value of a condition. |
 | `likely(bool)` | Marks a branch as likely to be taken (branch prediction hint). |
 | `unlikely(bool)` | Marks a branch as unlikely to be taken (branch prediction hint). |
+| `assume(bool)` | Says that a condition holds, to djinnc and to LLVM: after `assume(x != null)` the pointer is not null. A false one is undefined behavior. |
+| `nameof(x)` | The last name of a variable, member, function or type, as a `str` constant: `nameof(user.age)` is `"age"`. Nothing is evaluated. |
 | `typeof(Expression)` | Returns the type of an expression at compile time without evaluating it. |
 | `atomic_load(T* address)` | Atomically reads the value ([sequentially consistent](https://llvm.org/docs/Atomics.html#sequentiallyconsistent)). |
 | `atomic_store(T* address, T value)` | Atomically writes the value. |

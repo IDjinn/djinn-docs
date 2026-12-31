@@ -82,7 +82,7 @@ i32 main() {
 }
 ```
 
-The switch statement has no fall-through. A `case` label with no statements shares the body of the next label, so `case 1: case 2:` runs one body for both values. `break` leaves the switch. The value can be an integer, a payload-less enum, a `str` or a `string`. Text labels are compared with `==`, in order.
+The switch statement has no fall-through, unless [`[AllowFallthrough]`](/docs/advanced/attributes) is written before it. A `case` label with no statements shares the body of the next label, so `case 1: case 2:` runs one body for both values. `break` leaves the switch. The value can be an integer, a payload-less enum, a `str` or a `string`. Text labels are compared with `==`, in order.
 
 ```djinn
 str kind(i32 n) {

@@ -39,6 +39,16 @@ The compiler also points at code that has a shorter form. These are hints: the b
 | `E6031` | a `"..."` literal with a line break inside its quotes: write `\n` | yes |
 | `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | yes, see below |
 
+## Warnings at uses
+
+| Code | Reports |
+| --- | --- |
+| `E6033` | a use of something [`[Obsolete]`](/docs/advanced/attributes) |
+| `E6034` | a use of something `[Experimental]` |
+| `E6035` | a dropped result that is `[MustUse]` |
+
+`[Suppress(E6034)]` before a declaration, a statement or an expression hides them there, and any other warning or hint.
+
 The language server adds `naming`, for the C# conventions: PascalCase for types, functions, methods, properties, public
 fields, constants and variants, and camelCase for private fields, parameters and locals. Turn it off in `djinn.editor`
 with `lint-disable: naming`.

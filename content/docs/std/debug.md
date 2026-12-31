@@ -20,7 +20,8 @@ import std::debug;
 `Debug.assert` takes the location of its call from the compiler (the `[Location]` parameter), so the caller passes only
 the condition and the message.
 
-After the check, the optimizer may assume the condition holds. Use `Debug.assert` for invariants inside the program,
+After the check, the compiler knows the condition holds: a pointer tested with `Debug.assert(x != null, "...")` is not null
+from there on, and the optimizer may use the condition too. Use `Debug.assert` for invariants inside the program,
 not to validate input from outside it.
 
 ## Example

@@ -374,6 +374,35 @@ i64 total<T, i32 N>(Array<T, N>* values) {
 `Name<args>.member(...)` calls a static member of an instance: `Array<i32, 4>.filled(0)`. A template that
 instantiates itself without end stops at 256 levels (E3084).
 
+### Default Arguments
+
+A parameter can have a default, used when the argument is left out. It can name the parameters before it:
+
+```djinn
+struct Box<T = i32> { T value; }
+struct Pair<A, B = A> { A first; B second; }
+
+Box number = { .value = 5 };        // Box<i32>
+Pair<i64> pair = { .first = 1, .second = 2 };
+```
+
+With a type of its own for the option, a constant reads well at the call and picks a branch at compile time:
+
+```djinn
+struct config : bool;
+
+i32 sum<config opt = (config)false>(i32 a, i32 b) {
+    if constexpr opt { return a + b + 1; }
+    return a + b;
+}
+
+sum(1, 2);                  // 3
+sum<(config)true>(1, 2);    // 4
+```
+
+A call to a generic function infers a parameter first; the default is for what the arguments do not say. A parameter
+after one with a default needs a default too, unless a call infers it. A parameter of an interface has no default (E3082).
+
 ### Inline arrays
 
 `T[N]` is an array held inside the value (a field, a local, a template argument), copied with it. It is built with `{}`

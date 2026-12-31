@@ -185,6 +185,85 @@ struct OldApi {
 }
 ```
 
+### `[Obsolete("message", version: "...")]`
+
+Warns (`E6033`) at every use of a function, method, struct, field or variable that should no longer be used. The message
+and the version are optional. The version is a `std::util::Version` written as a text:
+
+```djinn
+[Obsolete("use add", version: "0.16")]
+i32 plus(i32 a, i32 b) => a + b;
+
+i32 total = plus(1, 2);   // E6033: 'plus' is obsolete since 0.16: use add
+```
+
+What is marked can still use itself. `Obsolete` is declared in `std::util`.
+
+### `[Experimental("message")]`
+
+Warns (`E6034`) at every use of something that may still change. Whoever accepts the risk writes
+[`[Suppress(E6034)]`](#suppresse6034) there.
+
+### `[MustUse("reason")]`
+
+Warns (`E6035`) when the result of a call is dropped. On a struct it covers every function that returns one:
+
+```djinn
+[MustUse("it says whether the file was saved")]
+bool save(str path) { ... }
+
+save("a.txt");             // E6035
+bool saved = save("a.txt");
+```
+
+### `[Suppress(E6034)]`
+
+Hides warnings and hints, by code, in what comes after it: a declaration, a statement or an expression. It takes several
+codes and a `reason`. An error cannot be suppressed.
+
+```djinn
+[Suppress(E6034, reason: "we test it on every build")]
+i32 whole_function() { ... }
+
+[Suppress(E6034)] i32 a = fresh();          // this statement
+i32 b = fresh() + [Suppress(E6034)] fresh();  // the second call only
+```
+
+### `[AllowFallthrough]`
+
+The arms of a [`switch`](/docs/basics/control-flow) statement do not run on into the next one. With this attribute before
+the `switch`, all of them do, until a `break`:
+
+```djinn
+[AllowFallthrough]
+switch (level) {
+    case 3: enable_trace();
+    case 2: enable_debug();
+    default: enable_errors();
+}
+```
+
+### `[Assume(condition)]`
+
+Says that a condition holds where a value starts to exist: a parameter, a local variable, or the `result` of a function.
+The compiler uses it as after [`assume`](/docs/std/instrinsic), so a pointer needs no more tests:
+
+```djinn
+i32 age([Assume(person != null)] Person*? person) {
+    return person.age;
+}
+
+[Assume(result != null)]
+Person*? current() { ... }
+```
+
+A debug build checks the condition and stops with `R10013`. In a release build a false one is undefined behavior. A call
+that is known to break it, such as `age(null)`, is an error (`E7020`).
+
+### `[Generated]`
+
+Reserved for code the compiler writes. Using or declaring it is an error (`E8007`).
+
 ## Parameter Attributes
 
 ### `[Location]`
@@ -347,6 +426,12 @@ struct Math {
 | `intrinsic` | Struct | - | compile-time |
 | `NoMangle` | Function, Struct | - | skip mangling |
 | `Deprecated` | All | `i8* message` | - |
+| `Obsolete` | Function, Method, Struct, Field, Variable | `str message`, `Version version` | - |
+| `Experimental` | Function, Method, Struct, Field, Variable | `str message`, `Version version` | - |
+| `MustUse` | Function, Method, Struct | `str reason` | - |
+| `Suppress` | declarations, statements, expressions | warning codes, `reason` | - |
+| `AllowFallthrough` | `switch` | - | - |
+| `Assume` | Parameter, Variable, Function, Method | a condition | [`llvm.assume`](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic) |
 | `Llvm` | Function, Method | `i8* attr` | raw passthrough |
 | `Location` | Field, Parameter, Variable | - | compiler-injected caller info |
 | `Reflect` | Struct | - | generates `TypeInfoExt` |
