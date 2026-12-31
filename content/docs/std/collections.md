@@ -114,7 +114,7 @@ where T : Hashable {
 ### Constructor
 
 ```djinn
-array<i32> nums = array<i32>();
+mut array<i32> nums = array<i32>();
 ```
 
 ### Methods
@@ -135,7 +135,7 @@ array<i32> nums = array<i32>();
 import std::collections;
 
 i32 main() {
-    array<i32> nums = array<i32>();
+    mut array<i32> nums = array<i32>();
     nums.reserve(16u);
 
     nums.push(10);
