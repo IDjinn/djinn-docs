@@ -134,6 +134,63 @@ djinn --reflect-all main.djinn
 djinn --reflect-annotated main.djinn
 ```
 
+## `[Reflect]` on a parameter
+
+`[Reflect]` also goes on a parameter of a function or lambda. The type of every value passed there is reflected, so it
+can be inspected (to serialize it, for instance) without writing `[Reflect]` on the type:
+
+```djinn
+void save([Reflect] object input) {
+    FieldList fields = input#fields;   // the fields of the value passed: needs 'dynamic-access'
+}
+
+i32 count<T>([Reflect] T input) {
+    return input#fields.length;        // answered at compile time
+}
+```
+
+Use a generic parameter when the type is known where the function is called: it costs nothing while the program runs.
+
+## Object literals
+
+Where an `object` is expected, `{ .name = value, ... }` with no type builds a value with those fields:
+
+```djinn
+object json = {
+    .user = { .name = "Ada", .age = 36, .tags = [{ .id = 1 }] },
+    .size = Size { 3, 4 },
+};
+```
+
+A nested `{ ... }` is another object, an array of them is an `arr<object>`, and a type written before the braces keeps
+that type. The field names are fixed at compile time: text read from outside, such as JSON, fills a literal whose shape
+the program declares. Values may come from `const` members, `constexpr` globals and `consteval` calls, but the literal is
+built while the program runs, so a `const` or `constexpr` object literal is an error.
+
+An `object` cannot be passed to the `...` of a C function such as `printf`, which would read it as whatever the
+format says. Print it with `Console.writeLineSync("{}", value)` from `std::sys`, or cast it: `(str)value`.
+
+## Reading through an `object`
+
+Reading properties while the program runs is the language feature `dynamic-access`, off unless it is named:
+
+```yaml
+compiler:
+  language-features: [dynamic-access]   # or --lang-feature=dynamic-access
+```
+
+```djinn
+i32 read(object json) throws(InvalidAccessError) {
+    str name = try (str)json.user.name;                  // missing or not text: InvalidAccessError
+    arr<object> tags = try (arr<object>)json.user.tags;
+    return (i32)json.user.age + (i32)tags[0].id;         // without 'try' a failure panics (R10015)
+}
+```
+
+A cast asks for the exact type of the value: a number is not converted to another width. A type that owns memory cannot
+be taken out of the object; read text with `(str)`. `value#fields` lists the fields of what the object holds. The web
+target does not support this yet.
+
 ## Cross-Module Reflection
 
 TypeInfo and TypeInfoExt globals use `LinkOnceODR` linkage with COMDAT groups. This means:
