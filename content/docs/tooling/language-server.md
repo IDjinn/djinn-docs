@@ -39,13 +39,14 @@ The compiler also points at code that has a shorter form. These are hints: the b
 | `E6031` | a `"..."` literal with a line break inside its quotes: write `\n` | yes |
 | `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | no |
 
-## Warnings at uses
+## Warnings asked for by attributes
 
 | Code | Reports |
 | --- | --- |
 | `E6033` | a use of something [`[Obsolete]`](/docs/advanced/attributes) |
 | `E6034` | a use of something `[Experimental]` |
 | `E6035` | a dropped result that is `[MustUse]` |
+| `E6036` | an optimization asked for with `[TailCall(warn)]` or `[AsyncElision(warn)]` that is not possible |
 
 `[Suppress(E6034)]` before a declaration, a statement or an expression hides them there, and any other warning or hint.
 

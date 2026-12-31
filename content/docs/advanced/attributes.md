@@ -260,6 +260,47 @@ Person*? current() { ... }
 A debug build checks the condition and stops with `R10013`. In a release build a false one is undefined behavior. A call
 that is known to break it, such as `age(null)`, is an error (`E7020`).
 
+### `[TailCall(mode)]` and `[AsyncElision(mode)]`
+
+Control an optimization for one function:
+
+| Attribute | Optimization |
+|-----------|--------------|
+| `[TailCall]` | The recursion of the function runs in constant stack: each call replaces the frame of its caller |
+| `[AsyncElision]` | An `async` function that never suspends is [compiled as a plain function](/docs/async/async-await) |
+
+| Mode | Meaning |
+|------|---------|
+| `on` | Required: an error (`E8008`) with the reason when it is not possible. The same as writing no mode |
+| `warn` | Asked for: a warning (`E6036`) with the reason when it is not possible, and the code compiles the normal way |
+| `off` | Turned off for this function |
+| `default` | The compiler decides, as without the attribute |
+
+```djinn
+[TailCall]
+i64 sum(i64 n, i64 total) {
+    if (n == 0) { return total; }
+    return sum(n - 1, total + n);      // constant stack, also without optimization
+}
+
+[TailCall]
+i64 factorial(i64 n) {                 // E8008: the call is not the whole value of the 'return'
+    if (n < 2) { return 1; }
+    return n * factorial(n - 1);
+}
+
+[AsyncElision(off)]
+async task<i32> answer() { return 42; }   // stays a coroutine
+```
+
+A tail call can be guaranteed when every call of the recursion is a whole `return f(...)`, or `return await f(...)`, the
+functions have the same signature, their parameters and result are numbers, `bool` or `char` of at most 64 bits, and
+nothing has to be cleaned up after the call. Methods that use `this` are not supported. JavaScript has no guaranteed tail
+calls, so on the web `[TailCall(on)]` is an error and `[TailCall(warn)]` a warning.
+
+`[TailCall(off)]` keeps every frame of the function in stack traces. In an async recursion it also keeps the coroutines,
+whose frames are on the heap. `--no-async-elision` wins over `[AsyncElision(on)]`.
+
 ### `[Generated]`
 
 Reserved for code the compiler writes. Using or declaring it is an error (`E8007`).
@@ -432,6 +473,8 @@ struct Math {
 | `Suppress` | declarations, statements, expressions | warning codes, `reason` | - |
 | `AllowFallthrough` | `switch` | - | - |
 | `Assume` | Parameter, Variable, Function, Method | a condition | [`llvm.assume`](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic) |
+| `TailCall` | Function, static method | `default`, `on`, `off`, `warn` | [`musttail`](https://llvm.org/docs/LangRef.html#i-call), `"disable-tail-calls"` |
+| `AsyncElision` | Function, static method | `default`, `on`, `off`, `warn` | - |
 | `Llvm` | Function, Method | `i8* attr` | raw passthrough |
 | `Location` | Field, Parameter, Variable | - | compiler-injected caller info |
 | `Reflect` | Struct | - | generates `TypeInfoExt` |

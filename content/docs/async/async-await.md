@@ -210,7 +210,7 @@ A function keeps its coroutine, and gets no warning, when the task itself can be
 | The task is used | `spawn f()`, storing `f()` in a `task<T>`, passing it along or taking a reference to the function all need the coroutine handle. |
 | Async `main` | The entry point is always driven by the event loop. |
 | Libraries | A function compiled with `--library` keeps the task ABI, so `.djlib` consumers are unaffected. |
-| Instance methods, methods of reflected types, attributed functions, generics | They can be reached through reflection, interfaces or exported symbols, so the coroutine ABI is kept. Static methods of types that are not reflected are converted like free functions. |
+| Instance methods, methods of reflected types, generics, functions with an attribute about their symbol (`[Export]`, `[Abi]`) or of your own | They can be reached through reflection, interfaces or exported symbols, so the coroutine ABI is kept. Static methods of types that are not reflected are converted like free functions. |
 
 ### Tail-recursive cycles
 
@@ -266,6 +266,9 @@ coroutine.
 
 The conversion does not depend on the optimization level: `-O0`, `-O2` and `--run` behave the same. Pass
 `--no-async-elision` to keep every `async` function a coroutine (no conversion and no `E6004`).
+
+[`[AsyncElision(mode)]` and `[TailCall(mode)]`](/docs/advanced/attributes) decide it for one function: `on` makes a missed
+conversion an error with the reason, `warn` a warning, and `off` keeps the coroutine.
 
 ## Tasks returned to a callback
 
