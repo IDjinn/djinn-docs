@@ -194,6 +194,25 @@ eat(a);                  // 'a' is moved
 i32 first = view[0u];    // error: 'view' borrows 'a', which was moved or assigned since
 ```
 
+A `Disposable` struct with a pointer field borrows what was stored in it, even when no lifetime is written, so it cannot
+be returned while it points at a local (`E5006`).
+
+Locals are disposed in the reverse order of their declarations. A value whose `disposable()` uses something it borrows
+must be declared after it:
+
+```djinn
+struct Lease : Disposable {
+    pool* home;
+    i8* block;
+    public void disposable() { unsafe { this.home.release(this.block); } }
+}
+
+mut Lease lease = first;
+pool blocks = pool(64u, 4u);
+lease = { .home = &blocks, .block = blocks.acquire() };
+// error E5006: 'lease' borrows 'blocks', which ends before 'lease' is disposed: declare 'blocks' first
+```
+
 A container that keeps an `allocator` borrows the arena or pool behind it, so it cannot outlive that source (`E5006`):
 
 ```djinn
@@ -206,8 +225,48 @@ array<i32> make() {
 }
 ```
 
-Not tracked yet: a container that grows while a view of it is alive, `arena.reset()`, and a `T*` field of a `Disposable`
-struct that has no lifetime written.
+### Methods that change the value
+
+A container that grows may move its elements, and `arena.reset()` hands its memory out again. A method says that it changes
+its value with `mut`, and after the call the views and pointers into that memory cannot be used:
+
+```djinn
+unsafe {
+    mut array<i32> list = array<i32>();
+    list.push(1);
+    slice<i32> view = list.as_slice();
+    list.push(2);
+    i32 first = view[0u];   // error: 'view' borrows 'list', which was changed since
+}
+```
+
+This is the language feature `mutable-this`. It is on from language 0.16; before that, turn it on in `djinn.proj`, next to
+`lifetimes`:
+
+```yaml
+language-features: ['lifetimes', 'mutable-this']
+```
+
+With it, whatever is changed has to be declared `mut` (`E5014`): the variable, the pointer parameter, or the method that
+changes `this`.
+
+```djinn
+struct Counter {
+    i32 value;
+
+    public mut void add() {
+        this.value = this.value + 1;
+    }
+}
+
+void twice(mut Counter* counter) {
+    counter.add();
+    counter.add();
+}
+```
+
+Taking more memory is not a change, so `arena.alloc` and `pool.acquire` do not end the pointers handed out before.
+`arena.reset_to(mark)` ends all of them, also the ones older than the mark: take those again after it.
 
 ## Memory sources
 
