@@ -37,11 +37,21 @@ The compiler also points at code that has a shorter form. These are hints: the b
 | `E6029` | a variable declared only to be returned by the next statement | yes, unless a comment would be lost |
 | `E6030` | three or more elements of an array written one by one right after it is declared: use `[a, b, c]` | no |
 | `E6031` | a `"..."` literal with a line break inside its quotes: write `\n` | yes |
-| `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | no |
+| `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | yes, see below |
 
 The language server adds `naming`, for the C# conventions: PascalCase for types, functions, methods, properties, public
 fields, constants and variants, and camelCase for private fields, parameters and locals. Turn it off in `djinn.editor`
 with `lint-disable: naming`.
+
+The fix of `E6032` writes `*x = { ... };` for zeroed memory and fills the initializer of the declaration otherwise. It is
+not offered when it could change a value or lose a comment: zeroed memory of a struct with field defaults, `new T()`, a
+field written twice.
+
+## Fix all
+
+A code action on a finding with a quick fix also offers "Fix all <code> in this file", "in this folder" and "in the
+project". Folder and project cover the files the server has checked. Fixes that overlap are left for another run, and
+the changed files are left unsaved in the editor.
 
 ## Building
 
