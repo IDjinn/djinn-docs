@@ -54,6 +54,10 @@ The runtime exports two allocators that trap on out-of-memory instead of returni
 Both are released with `free` (or `__djinn_free`). The compiler marks them as allocators for [LLVM](https://llvm.org/)
 ([`allockind`](https://llvm.org/docs/LangRef.html#function-attributes), [`allocsize`](https://llvm.org/docs/LangRef.html#function-attributes), [`noalias`](https://llvm.org/docs/LangRef.html#noalias)), wherever they are declared, so at `-O1` and above a zero fill right after
 `__djinn_alloc_zeroed` is removed and an allocation whose result is never used can be dropped.
+In optimized builds, a block of `__djinn_alloc` or `__djinn_alloc_zeroed` is placed on the stack, and its `__djinn_free`
+removed, when its size is a constant of at most 512 bytes (2048 per function), it is not allocated in a loop and its
+address never leaves the function. Such a block is not counted by the allocation statistics. Builds with a sanitizer keep
+every block on the heap.
 `__djinn_malloc` is the old name of `__djinn_alloc_zeroed` and stays exported only for code built by an older compiler.
 
 ## Calling Extern Functions
