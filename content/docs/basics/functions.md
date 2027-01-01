@@ -51,8 +51,8 @@ log("started");        // level is 1
 log("failed", 3);
 ```
 
-A default can use the parameters before it and call [`constexpr` or `consteval` functions](#constexpr-functions) (and
-`strlen`). It is computed at each call that needs it, at compile time when the arguments are constants:
+A default can use the parameters before it and call [`constexpr` or `consteval` functions](#constexpr-functions), which include the
+`strlen` and `strcmp` of the core library. It is computed at each call that needs it, at compile time when the arguments are constants:
 
 ```djinn
 static async task<i64> print(i8* message, i64 length = strlen(message)) {

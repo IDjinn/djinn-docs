@@ -89,7 +89,8 @@ extern "C" {
 ## Compile-time Externs
 
 `constexpr`, `const` (the same) or `consteval` before an extern function say that the compiler can run it at compile
-time. A `consteval` one can only be called there. The compiler runs the `f64` functions of the C math library:
+time. A `consteval` one can only be called there. The compiler runs the `f64` functions of the C math library, `strlen`
+and `strcmp`:
 
 ```djinn
 extern "C" constexpr f64 sqrt(f64 x);
