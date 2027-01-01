@@ -21,9 +21,8 @@ import std::security;
 | `SecureMemory.wipe(i8* data, size length)` | `unsafe`; overwrites the bytes with zeros, kept even when the memory is freed right after |
 | `SecureMemory.constant_time_equals(str expected, str received) → bool` | the time depends only on the length of `received`: not on the secret's bytes, its length, or where the two differ |
 
-Both run in the C runtime: wiping uses `SecureZeroMemory` (Windows) or `explicit_bzero` (glibc, BSDs; volatile stores elsewhere), and
-both sit behind a compiler barrier (an empty `asm` that clobbers memory), so no optimization of Djinn code or of the
-runtime can undo them. They are not available on the JavaScript target.
+Both are Djinn code behind `compiler_barrier` and `value_barrier`, which hide the memory and the partial result from the optimizer,
+so it can neither drop the zeros nor leave the comparison early. They are not available on the JavaScript target.
 
 Pass the secret (the right tag, the stored token) as `expected` and what arrived as `received`. Every byte of
 `received` is read even when the lengths differ: past the end of `expected` the index is masked to its first byte

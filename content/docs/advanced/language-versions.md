@@ -39,6 +39,11 @@ An unknown feature name is an error.
 | Feature | On from | What changes |
 | --- | --- | --- |
 | `namespace-externs` | 0.8 | Reserved for the visibility of `extern` declarations without `public`; it changes nothing yet. |
+| `lifetimes` | 0.15 | A borrow cannot outlive what it points at (`E5006`). See [Ownership](/docs/types/ownership). |
+| `mutable-this` | 0.16 | What changes a value needs `mut`, and ends the borrows of its memory. |
+| `delete-statement` | 0.16 | `delete p;` frees what `new` gave. |
+| `exclusive-pointers` | 0.16 | Writing through a local pointer needs `mut T*` and ends the other pointers to the value. |
+| `owned-new` | 0.16 | `new T()` gives an `owner<T>`. |
 
 ## Unknown project keys
 

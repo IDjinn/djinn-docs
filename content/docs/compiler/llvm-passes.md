@@ -41,7 +41,7 @@ Sanitizer passes (`sancov-module`, `asan`, `tsan`) are appended after the pipeli
 1. **Library bitcode import** (`-O1` and up, not for `--tiered`): the small functions of each `.djlib` are linked in as `available_externally`, so they can be inlined.
 2. **Internalize** (`-O1` and up, and any object, static or shared library for foreign code): every definition except `main`, `[Export]` functions and runtime symbols becomes internal, so LLVM may inline it and drop it. This is done by `djinnc`, not by an LLVM pass.
 3. **Attributes**: size attributes, stack protector and branch protection are added to the functions.
-4. **The pipeline**, then the sanitizer passes.
+4. **The pipeline**, then the sanitizer passes. In an optimized build without sanitizers, `djinnc` then moves small heap blocks (up to 512 bytes) that never leave their function to the stack. A block can be passed to a function that neither keeps nor frees it. Blocks allocated in a loop stay on the heap.
 5. **Code generation** of the object file, then the link.
 
 Building a `.djlib` skips steps 1 and 2. `--emit-ir` runs only the pipeline, without a target machine and without steps 2 and 3 other than the size attribute, and drops the definitions of the standard library and the runtime with `elim-avail-extern,globaldce`; at `-O0` that drop is all it runs.

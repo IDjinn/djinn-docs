@@ -137,6 +137,16 @@ task<i32> main() {
 }
 ```
 
+These run one after the other. To run them at the same time and wait for all, start them in a
+[`TaskGroup`](/docs/std/tasks):
+
+```djinn
+mut TaskGroup group = TaskGroup();
+mut TaskHandle<i32> nine = group.start_value(square(3));
+mut TaskHandle<i32> sixteen = group.start_value(square(4));
+await group.wait_all();
+```
+
 ## Chaining
 
 Async functions can call and await other async functions, creating chains of coroutines:
