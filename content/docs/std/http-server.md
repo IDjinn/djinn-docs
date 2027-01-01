@@ -43,8 +43,10 @@ unsafe async task<i32> serve() {
 | `start() → bool` | binds and listens; false when the address or port cannot be used |
 | `logger() → Logger` | the logger it writes rejected requests to (`std.net.http`) |
 | `port() → i32` | the port it listens on (the one the system picked for port `0`) |
-| `await run()` | accepts connections until `stop()` |
-| `await stop()` | stops accepting: `run()` returns; open connections finish their current request |
+| `await run()` | accepts connections until `stop()`, then waits for the open ones to end |
+| `await stop()` | stops accepting: requests in progress are answered, connections without one are closed, and `run()` returns. It does not wait itself, so a handler may call it |
+| `await stop(Duration grace)` | the same, but what still runs after `grace` is cut off: its handler sees `Task.cancelled()` |
+| `open_connections() → i32` | the connections being served |
 | `handler` | the handler, shared by every connection |
 
 `HttpServer` is native only: there is no server on the web targets.
@@ -75,6 +77,7 @@ HttpServerOptions options = {
 | `idle_timeout` | 120 s | time a kept-alive connection may wait for its next request |
 | `send_timeout` | 30 s | time to send one response: a client that stops reading is cut off |
 | `max_requests_per_connection` | 1000 | the last answer says `Connection: close` |
+| `max_connections` | 1024 | the next ones wait in the `backlog`; `0` for no limit |
 
 The time the handler takes is not limited. A request split over many packets is put together before it is parsed,
 and the head is checked before any of the body is read: the body is framed only by what the checked head says.

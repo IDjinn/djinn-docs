@@ -65,6 +65,9 @@ struct TypeInfo {
     i32 size;
     i8* name;
     u8 kind;
+    u8 flags;
+    void* equals;
+    void* hasher;
 }
 
 struct object : Hashable {
@@ -74,6 +77,8 @@ struct object : Hashable {
 ```
 
 `TypeInfo` stores the type's numeric id, byte size, name string, and a `kind` discriminator. The `object` struct holds a pointer to its `TypeInfo` and a `void*` to the actual data.
+
+`==` and `hash()` of an `object` look at the value: texts by their content (a `str`, a `string` and a literal with the same text are equal), numbers, pointers and enums of the same type by theirs, and a struct or a union by its own `operator ==` and `hash()`. A struct without `operator ==` is equal only to itself.
 
 ### When is boxing used?
 
