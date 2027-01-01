@@ -38,6 +38,16 @@ The compiler also points at code that has a shorter form. These are hints: the b
 | `E6030` | three or more elements of an array written one by one right after it is declared: use `[a, b, c]` | no |
 | `E6031` | a `"..."` literal with a line break inside its quotes: write `\n` | yes |
 | `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | yes, see below |
+| `E6037` | three or more integer constants of a struct numbered `0, 1, 2...`, which an `enum` declares | yes, see below |
+
+The fix of `E6037` writes the `enum`, moves the methods into an `impl` and gives the enum type to the parameters they
+compare with the constants. Other places that use the constants as integers then need a cast, and the compiler reports
+them. A last `COUNT` constant is removed: `values().length` says it.
+
+## Missing imports
+
+An error about a type or a function that another namespace declares says which one, and a quick fix adds the `import`:
+`string_builder` without `import std::text;`, for example.
 
 ## Warnings asked for by attributes
 
