@@ -32,6 +32,35 @@ when doing compilation through source code
 | `type_trait(T, trait)` | A bool constant: whether T is an integer, signed, unsigned, float, number, bool, char, void, pointer, void_pointer, raw_pointer, nullable, scalar, struct, enum, union, array, function, copyable, disposable, opaque or refined type. For if constexpr in generic code. |
 | `same_type(A, B)` | A bool constant: whether A and B are the same type. |
 
+## The target and the build
+
+These are constants of the compiler, known at compile time, so `if constexpr` keeps only the branch that applies.
+
+| Group | Members |
+|-------|---------|
+| `Platform` | `Windows`, `Linux`, `MacOs`, `Android`, `Ios`, `Web`, `Desktop`, `Mobile`, `FreeBsd`, `OpenBsd`, `NetBsd`, `TvOs`, `WatchOs`, `VisionOs`, `Wasi`, `Apple`, `Unix`, `Embedded` |
+| `Arch` | `X64`, `X86`, `AnyX86`, `Arm`, `Arm64`, `AnyArm`, `RiscV32`, `RiscV64`, `Wasm32`, `Wasm64`, `Mips`, `Mips64`, `PowerPc`, `PowerPc64`, `SystemZ`, `Sparc`, `Sparc64`, `LoongArch64`, `Avr`, `Msp430` |
+| `Build` | `Debug`, `Release`, `ArtifactCache` |
+| `Runtime` | `PointerSize`, `PointerBits`, `CacheLineSize` |
+| `Endian` | `Little`, `Big` |
+| `ABI` | `SysV`, `Win64`, `Cdecl`, `Stdcall` |
+| `Threads` | `supported` |
+| `CPU` | `sse` to `sse4_2`, `avx`, `avx2`, `avx512f`, `fma`, `bmi`, `bmi2`, `popcnt`, `lzcnt`, `aes`, `sse_full`, `avx_full`, `neon` |
+
+```djinn
+if constexpr Platform.Unix && Arch.AnyArm { }
+```
+
+`Platform.Linux` is also true on Android, and `Platform.Web` on WASI. `djinnc` writes objects for x86, x86-64, AArch64
+and wasm32; for the other architectures it can only emit IR (`--emit-ir`).
+
+With the std, `Runtime.PointerSize` and `Runtime.CacheLineSize` are `Bytes` and `Runtime.PointerBits` is `Bits`;
+`count()` gives the number. Without the std the three are `i32`.
+
+`Build.ArtifactCache` is the seconds an artifact named after its content may be kept: `artifact-cache:` in the
+`compiler:` section of `djinn.proj`, a year by default. A web server sends it with `Cache-Control: immutable`.
+`Build.StaticCache` and `static-cache:` are its former names and still work.
+
 ## Atomic operations
 
 The `atomic_*` intrinsics compile straight to LLVM atomic instructions ([`atomicrmw`](https://llvm.org/docs/LangRef.html#i-atomicrmw), [`cmpxchg`](https://llvm.org/docs/LangRef.html#i-cmpxchg), `load atomic`,

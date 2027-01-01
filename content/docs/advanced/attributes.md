@@ -32,11 +32,15 @@ attribute Align(AttributeTarget.Struct | AttributeTarget.Field | AttributeTarget
 
 // Compiler-filled attribute (transparent to caller):
 attribute Location(AttributeTarget.Field | AttributeTarget.Parameter | AttributeTarget.Variable) {
-    i8* fileName;
+    str fileName;
     i32 line;
     i32 column;
+    str expression;
 }
 ```
+
+The targets are `Function`, `Method`, `Struct`, `Field`, `Parameter`, `ReturnValue`, `Variable`, `Loop`, `Switch`,
+`Interface`, `Statement` and `All`.
 
 The `attribute` keyword is a contextual keyword — valid only at top-level declarations.
 
@@ -199,6 +203,20 @@ i32 total = plus(1, 2);   // E6033: 'plus' is obsolete since 0.16: use add
 
 What is marked can still use itself. `Obsolete` is declared in `std::util`.
 
+### `[Issue("id", "description", "url")]`
+
+Points at the issue that a declaration or a statement is about. Only the id is required; `description` and `url` are
+`str?`. It is declared in `std::util`:
+
+```djinn
+[Issue("327", url: "https://github.com/IDjinn/djinn/issues/327")]
+void workaround() { }
+```
+
+The VS Code extension shows the issue on hover. With the setting `djinn.issues.showState` (off by default) it also asks
+`api.github.com` whether a GitHub issue or pull request is open, closed, merged or a draft, and writes it after the
+attribute.
+
 ### `[Experimental("message")]`
 
 Warns (`E6034`) at every use of something that may still change. Whoever accepts the risk writes
@@ -309,7 +327,7 @@ Reserved for code the compiler writes. Using or declaring it is an error (`E8007
 
 ### `[Location]`
 
-Marks a parameter as compiler-provided. The compiler automatically fills in the source location (file, line, column) of the call site. The parameter is **transparent to the caller** — callers don't pass it:
+Marks a parameter as compiler-provided. The compiler automatically fills in the source location (file, line, column) of the call site, and the call as it was written. The parameter is **transparent to the caller** — callers don't pass it:
 
 ```djinn
 struct Debug {
@@ -327,9 +345,11 @@ Debug::assert(x > 0, "x must be positive");
 ```
 
 The `Location` struct contains:
-- `i8* fileName` — source file path
+- `str fileName` — source file path
 - `i32 line` — line number
 - `i32 column` — column number
+- `str expression` — the call as it was written, such as `Debug::assert(x > 0, "x must be positive")`; empty for a call
+  a macro produced
 
 ## `[Llvm(...)]` Escape Hatch
 
@@ -466,7 +486,8 @@ struct Math {
 | `Align` | Struct, Field, Parameter, Function, Method | `i32 value` | [alignment](https://llvm.org/docs/LangRef.html#attr-align) |
 | `intrinsic` | Struct | - | compile-time |
 | `NoMangle` | Function, Struct | - | skip mangling |
-| `Deprecated` | All | `i8* message` | - |
+| `Deprecated` | All | `str message` | - |
+| `Issue` | All | `str id`, `str? description`, `str? url` | - |
 | `Obsolete` | Function, Method, Struct, Field, Variable | `str message`, `Version version` | - |
 | `Experimental` | Function, Method, Struct, Field, Variable | `str message`, `Version version` | - |
 | `MustUse` | Function, Method, Struct | `str reason` | - |
@@ -475,6 +496,6 @@ struct Math {
 | `Assume` | Parameter, Variable, Function, Method | a condition | [`llvm.assume`](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic) |
 | `TailCall` | Function, static method | `default`, `on`, `off`, `warn` | [`musttail`](https://llvm.org/docs/LangRef.html#i-call), `"disable-tail-calls"` |
 | `AsyncElision` | Function, static method | `default`, `on`, `off`, `warn` | - |
-| `Llvm` | Function, Method | `i8* attr` | raw passthrough |
+| `Llvm` | Function, Method | `str attr` | raw passthrough |
 | `Location` | Field, Parameter, Variable | - | compiler-injected caller info |
 | `Reflect` | Struct | - | generates `TypeInfoExt` |
