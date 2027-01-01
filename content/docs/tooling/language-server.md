@@ -62,7 +62,8 @@ An error about a type or a function that another namespace declares says which o
 
 The language server adds `naming`, for the C# conventions: PascalCase for types, functions, methods, properties, public
 fields and variants, UPPER_CASE for constants, and camelCase for private fields, parameters and locals. Turn it off in `djinn.editor`
-with `lint-disable: naming`.
+with `lint-disable: naming`. Its quick fix renames to the
+suggested name in every file that uses it.
 
 The fix of `E6032` writes `*x = { ... };` for zeroed memory and fills the initializer of the declaration otherwise. It is
 not offered when it could change a value or lose a comment: zeroed memory of a struct with field defaults, `new T()`, a
