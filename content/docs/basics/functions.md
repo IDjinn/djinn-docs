@@ -51,14 +51,17 @@ log("started");        // level is 1
 log("failed", 3);
 ```
 
-A default can use the parameters before it and call [`constexpr` or `consteval` functions](#constexpr-functions), which include the
-`strlen` and `strcmp` of the core library. It is computed at each call that needs it, at compile time when the arguments are constants:
+A default can use the parameters before it and call any function. It is computed at each call that needs it:
 
 ```djinn
 static async task<i64> print(i8* message, i64 length = strlen(message)) {
     // ...
 }
 ```
+
+Only the calls that leave an argument out run its default, so a default with side effects does not make the function
+itself impure. To evaluate such a call at compile time, the function and its default must be
+[`constexpr`](#constexpr-functions).
 
 The compiler makes one overload per number of arguments a call may leave out. Generic functions, constructors, operators,
 interface methods, variadic functions and `main` cannot have default arguments yet.
