@@ -51,7 +51,7 @@ The compiler also points at code that has a shorter form. These are hints: the b
 `[Suppress(E6034)]` before a declaration, a statement or an expression hides them there, and any other warning or hint.
 
 The language server adds `naming`, for the C# conventions: PascalCase for types, functions, methods, properties, public
-fields, constants and variants, and camelCase for private fields, parameters and locals. Turn it off in `djinn.editor`
+fields and variants, UPPER_CASE for constants, and camelCase for private fields, parameters and locals. Turn it off in `djinn.editor`
 with `lint-disable: naming`.
 
 The fix of `E6032` writes `*x = { ... };` for zeroed memory and fills the initializer of the declaration otherwise. It is
@@ -63,6 +63,8 @@ field written twice.
 A code action on a finding with a quick fix also offers "Fix all <code> in this file", "in this folder" and "in the
 project". Folder and project cover the files the server has checked. Fixes that overlap are left for another run, and
 the changed files are left unsaved in the editor.
+
+Inside `[Platform(...)]` the server completes the platform words, and hovering one says which targets it covers.
 
 ## Building
 
