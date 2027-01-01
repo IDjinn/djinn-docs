@@ -38,6 +38,31 @@ extern "C" {
 }
 ```
 
+## Default Arguments
+
+The last parameters of a function can have a default value, used by the calls that leave them out:
+
+```djinn
+void log(str text, i32 level = 1) {
+    // ...
+}
+
+log("started");        // level is 1
+log("failed", 3);
+```
+
+A default can use the parameters before it and call [`constexpr` or `consteval` functions](#constexpr-functions) (and
+`strlen`). It is computed at each call that needs it, at compile time when the arguments are constants:
+
+```djinn
+static async task<i64> print(i8* message, i64 length = strlen(message)) {
+    // ...
+}
+```
+
+The compiler makes one overload per number of arguments a call may leave out. Generic functions, constructors, operators,
+interface methods, variadic functions and `main` cannot have default arguments yet.
+
 ## Return Values
 
 Use `return` to exit a function with a value. Multiple return paths are allowed:
