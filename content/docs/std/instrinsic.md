@@ -36,16 +36,128 @@ when doing compilation through source code
 
 These are constants of the compiler, known at compile time, so `if constexpr` keeps only the branch that applies.
 
-| Group | Members |
-|-------|---------|
-| `Platform` | `Windows`, `Linux`, `MacOs`, `Android`, `Ios`, `Web`, `Desktop`, `Mobile`, `FreeBsd`, `OpenBsd`, `NetBsd`, `TvOs`, `WatchOs`, `VisionOs`, `Wasi`, `Apple`, `Unix`, `Embedded` |
-| `Arch` | `X64`, `X86`, `AnyX86`, `Arm`, `Arm64`, `AnyArm`, `RiscV32`, `RiscV64`, `Wasm32`, `Wasm64`, `Mips`, `Mips64`, `PowerPc`, `PowerPc64`, `SystemZ`, `Sparc`, `Sparc64`, `LoongArch64`, `Avr`, `Msp430` |
-| `Build` | `Debug`, `Release`, `ArtifactCache` |
-| `Runtime` | `PointerSize`, `PointerBits`, `CacheLineSize` |
-| `Endian` | `Little`, `Big` |
-| `ABI` | `SysV`, `Win64`, `Cdecl`, `Stdcall` |
-| `Threads` | `supported` |
-| `CPU` | `sse` to `sse4_2`, `avx`, `avx2`, `avx512f`, `fma`, `bmi`, `bmi2`, `popcnt`, `lzcnt`, `aes`, `sse_full`, `avx_full`, `neon` |
+### `Platform`
+
+The system the program is compiled for, read from the target triple. Each member is a `bool`.
+
+| Member | `true` when the target is |
+|---|---|
+| `Windows` | Windows |
+| `Linux` | a Linux kernel, Android included |
+| `MacOs` | macOS |
+| `Android` | Android |
+| `Ios` | iOS |
+| `Web` | the web: JavaScript (`--target web`) or WebAssembly (`--target wasm`) |
+| `Desktop` | Windows, Linux (not Android) or macOS |
+| `Mobile` | Android or iOS |
+| `FreeBsd` | FreeBSD |
+| `OpenBsd` | OpenBSD |
+| `NetBsd` | NetBSD |
+| `TvOs` | tvOS, the Apple TV |
+| `WatchOs` | watchOS, the Apple Watch |
+| `VisionOs` | visionOS, the Apple Vision Pro |
+| `Wasi` | WebAssembly with [WASI](https://wasi.dev/); `Web` is also `true` |
+| `Apple` | a system from Apple: macOS, iOS, tvOS, watchOS or visionOS |
+| `Unix` | Unix-like: Linux, Android, Apple or one of the BSDs |
+| `Embedded` | bare metal, with no operating system: a `-none` triple, AVR or MSP430 |
+
+### `Arch`
+
+The processor. Each member is a `bool`. The last column says whether `djinnc` writes an object file for it; for the others it only emits IR (`--emit-ir`).
+
+| Member | `true` when the target is | Triple starts with | Objects |
+|---|---|---|---|
+| `X64` | [x86-64](https://en.wikipedia.org/wiki/X86-64) | `x86_64`, `amd64` | yes |
+| `X86` | [32-bit x86](https://en.wikipedia.org/wiki/IA-32) | `i386` to `i686`, `x86` | yes |
+| `AnyX86` | x86 of 32 or 64 bits | (both above) | yes |
+| `Arm` | [32-bit ARM](https://en.wikipedia.org/wiki/ARM_architecture_family) | `arm`, `thumb` | no |
+| `Arm64` | [AArch64](https://en.wikipedia.org/wiki/AArch64) | `aarch64`, `arm64` | yes |
+| `AnyArm` | ARM of 32 or 64 bits | (both above) | 64 bits only |
+| `RiscV32` | 32-bit [RISC-V](https://en.wikipedia.org/wiki/RISC-V) | `riscv32` | no |
+| `RiscV64` | 64-bit RISC-V | `riscv64` | no |
+| `Wasm32` | 32-bit [WebAssembly](https://en.wikipedia.org/wiki/WebAssembly) | `wasm32` | yes |
+| `Wasm64` | 64-bit WebAssembly | `wasm64` | no |
+| `Mips` | 32-bit [MIPS](https://en.wikipedia.org/wiki/MIPS_architecture) | `mips`, `mipsel` | no |
+| `Mips64` | 64-bit MIPS | `mips64`, `mips64el` | no |
+| `PowerPc` | 32-bit [PowerPC](https://en.wikipedia.org/wiki/PowerPC) | `powerpc`, `ppc` | no |
+| `PowerPc64` | 64-bit [PowerPC](https://en.wikipedia.org/wiki/Ppc64) | `powerpc64`, `powerpc64le` | no |
+| `SystemZ` | [IBM z](https://en.wikipedia.org/wiki/Z/Architecture) | `s390x`, `systemz` | no |
+| `Sparc` | 32-bit [SPARC](https://en.wikipedia.org/wiki/SPARC) | `sparc`, `sparcel` | no |
+| `Sparc64` | 64-bit SPARC | `sparcv9`, `sparc64` | no |
+| `LoongArch64` | 64-bit [LoongArch](https://en.wikipedia.org/wiki/Loongson#LoongArch) | `loongarch64` | no |
+| `Avr` | [AVR](https://en.wikipedia.org/wiki/AVR_microcontrollers) microcontrollers (Arduino) | `avr` | no |
+| `Msp430` | [MSP430](https://en.wikipedia.org/wiki/TI_MSP430) microcontrollers | `msp430` | no |
+
+### `Build`
+
+How the program is built.
+
+| Member | Type | Value |
+|---|---|---|
+| `Debug` | `bool` | `true` in a debug build |
+| `Release` | `bool` | `true` when the build is not a debug one |
+| `ArtifactCache` | `i32` | the seconds an artifact named after its content may be kept, see below |
+
+### `Runtime`
+
+Sizes of the target. Without the std the three are `i32`.
+
+| Member | Type | Value |
+|---|---|---|
+| `PointerSize` | `Bytes` | the size of a pointer: 2, 4 or 8 bytes |
+| `PointerBits` | `Bits` | the width of a pointer: 16, 32 or 64 bits |
+| `CacheLineSize` | `Bytes` | the distance that keeps two values written by different threads off the same cache line: 256 on IBM z, 128 on 64-bit PowerPC and Apple AArch64, 32 on bare metal, 64 elsewhere |
+
+### `Endian`
+
+The [order of the bytes](https://en.wikipedia.org/wiki/Endianness) of a number. Each member is a `bool`.
+
+| Member | `true` when |
+|---|---|
+| `Little` | the lowest byte comes first (x86, ARM, RISC-V, WebAssembly) |
+| `Big` | the highest byte comes first (IBM z, SPARC, big-endian MIPS, PowerPC and ARM) |
+
+### `ABI`
+
+The [calling convention](https://en.wikipedia.org/wiki/X86_calling_conventions). Each member is a `bool`.
+
+| Member | `true` when |
+|---|---|
+| `SysV` | x86-64 outside Windows: the System V convention |
+| `Win64` | x86-64 on Windows |
+| `Cdecl` | 32-bit x86 |
+| `Stdcall` | 32-bit x86 on Windows |
+
+### `Threads`
+
+| Member | Type | `true` when |
+|---|---|---|
+| `supported` | `bool` | threads can be created: not on the web nor on bare metal |
+
+### `CPU`
+
+The instructions the program may use, chosen with [`--cpu` and `--features`](/docs/advanced/compiler-flags#target-cpu-and-features). Each member is a `bool`. Apart from `neon`, they are `false` outside x86-64.
+
+| Member | Instructions | Note |
+|---|---|---|
+| `sse` | SSE | always on x86-64 |
+| `sse2` | SSE2 | always on x86-64 |
+| `sse3` | SSE3 |  |
+| `ssse3` | SSSE3 |  |
+| `sse4_1` | SSE4.1 |  |
+| `sse4_2` | SSE4.2 |  |
+| `avx` | AVX, 256-bit vectors |  |
+| `avx2` | AVX2, 256-bit integer vectors |  |
+| `avx512f` | AVX-512 Foundation, 512-bit vectors |  |
+| `fma` | fused multiply-add |  |
+| `bmi` | bit manipulation, set 1 |  |
+| `bmi2` | bit manipulation, set 2 |  |
+| `popcnt` | counting the bits set |  |
+| `lzcnt` | counting the leading zeros |  |
+| `aes` | AES encryption instructions |  |
+| `sse_full` | SSE3, SSSE3, SSE4.1 and SSE4.2 together |  |
+| `avx_full` | AVX, AVX2, FMA and AVX-512F together |  |
+| `neon` | NEON vectors | always on AArch64 |
 
 ```djinn
 if constexpr Platform.Unix && Arch.AnyArm { }
