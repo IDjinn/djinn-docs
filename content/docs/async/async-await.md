@@ -25,7 +25,7 @@ task<i32> main() {
 ## Async Functions
 
 A function is async when its return type is written `task<T>` and its body uses `await`. Inside it, `return` takes a
-`T`; callers get the `task<T>`. A function that produces no value returns `task<void>`.
+`T`; callers get the `task<T>`. A function that produces no value returns `task<void>`, which can be written `task`.
 
 ```djinn
 task<i32> fetch_value() {
