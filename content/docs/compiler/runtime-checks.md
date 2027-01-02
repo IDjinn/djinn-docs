@@ -17,7 +17,7 @@ A failed check stops the program with a code, the file and line, and a stack tra
 | `R10006` | Minimum value divided by -1 | Signed `/`, unless saturating (`s`) |
 | `R10007`, `R10008` | Integer overflow | `+ - *` and negation, only when [overflow is checked](#integer-overflow) |
 | `R10009` | Unwrap of a null nullable | `!` on a `T?` or `T*?` the compiler has not already narrowed |
-| `R10010` | Index out of range | Text (`str`, `string`) and inline arrays (`T[N]`): see [Indexing](#indexing) |
+| `R10010` | Index out of range | Text (`str`, `string`), `arr<T>`, `array<T>`, `slice<T>` and inline arrays (`T[N]`): see [Indexing](#indexing) |
 | `R10013` | Contract violated | `require`, `ensure`, `invariant` in `check` mode |
 | `R10014` | Null cast to a non-null pointer | A cast or conversion of a raw pointer to `T*` |
 
@@ -31,15 +31,16 @@ Arithmetic without a suffix **wraps** by default: no check is emitted. It is che
 
 ## Indexing
 
-Not every index is checked.
+Every index is checked except that of a pointer.
 
 | Indexed value | Check |
 | --- | --- |
 | Inline array `T[N]` | Always (`R10010`) |
-| `str`, `string` | `bounds_check` in their `operator get[]` (`R10010`) |
-| `array<T>`, `slice<T>` | `Debug.assert` in `std`, in debug and release builds. A failure stops in the debugger, not with an `R` code. It writes `assertion failed: ...` first, which can be lost when standard output is redirected. |
-| `arr<T>` | **None.** `values[i]` reads and writes past the end, in safe code too. Compare `i` with `values.length` when the index is not known to be valid. |
+| `arr<T>` | Always (`R10010`), for reads and writes, against `values.length`. A negative index is out of range too. |
+| `str`, `string`, `array<T>`, `slice<T>` | `bounds_check` in their `operator get[]` (`R10010`) |
 | Pointers (`T*`, `ptr<T>`) | None; indexing them requires `unsafe` |
+
+On the web target (`--target web`) an `arr<T>` is a JavaScript array and its index is not checked: a wrong one reads `undefined`, never other memory.
 
 ## Null
 

@@ -268,6 +268,23 @@ void twice(mut Counter* counter) {
 Taking more memory is not a change, so `arena.alloc` and `pool.acquire` do not end the pointers handed out before.
 `arena.reset_to(mark)` ends all of them, also the ones older than the mark: take those again after it.
 
+### One pointer that writes
+
+The language feature `exclusive-pointers`, on from language 0.16, asks the same of local pointers: writing through one needs
+`mut T*` (`E5014`), and the write ends the other pointers to that value (`E5003`).
+
+```djinn
+mut owner<Point> point = owner<Point>({ .x = 1, .y = 2 });
+mut Point* first = point.get();
+Point* second = point.get();
+first.x = 5;
+i32 x = second.x;   // error E5003: 'first' changed it
+```
+
+Take the second pointer after the write, or read through the first. Pointers that only read can share a value, and pointers
+to different fields do not disturb each other. The compiler does not follow pointers read from a field or an element, and
+`unsafe` code is exempt.
+
 ## Memory sources
 
 `arena` and `pool` implement `MemorySource` (`alloc`, `resize`, `release`), so code can take either of them through a type
@@ -284,6 +301,21 @@ import std::memory;
 owner<Point> boxed = owner<Point>({ .x = 3, .y = 4 });
 Point* point = boxed.get();   // borrow, valid while boxed is alive
 ```
+
+### new
+
+`new T()` allocates a value on the heap. With the language feature `owned-new`, on from language 0.16, it gives an
+`owner<T>`, so nothing has to free it:
+
+```djinn
+owner<Point> point = new Point();
+mut Point* at = point.get();
+at.x = 4;
+```
+
+`owner<T>.into_raw(value)`, in `unsafe` code, gives the pointer up: you free it with `delete`. Before 0.16 `new` gives a `T*` that
+only `delete` frees. A local pointer cannot be used after `delete`, or after a function such as `__djinn_free` freed it
+(`E5001`).
 
 ## shared
 

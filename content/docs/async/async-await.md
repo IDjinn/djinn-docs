@@ -25,7 +25,7 @@ task<i32> main() {
 ## Async Functions
 
 A function is async when its return type is written `task<T>` and its body uses `await`. Inside it, `return` takes a
-`T`; callers get the `task<T>`. A function that produces no value returns `task<void>`.
+`T`; callers get the `task<T>`. A function that produces no value returns `task<void>`, which can be written `task`.
 
 ```djinn
 task<i32> fetch_value() {
@@ -135,6 +135,16 @@ task<i32> main() {
     i32 sum = await add(a, b);  // 25
     return sum;
 }
+```
+
+These run one after the other. To run them at the same time and wait for all, start them in a
+[`TaskGroup`](/docs/std/tasks):
+
+```djinn
+mut TaskGroup group = TaskGroup();
+mut TaskHandle<i32> nine = group.start_value(square(3));
+mut TaskHandle<i32> sixteen = group.start_value(square(4));
+await group.wait_all();
 ```
 
 ## Chaining
