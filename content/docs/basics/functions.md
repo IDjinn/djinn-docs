@@ -79,6 +79,27 @@ i32 absolute(i32 x) {
 }
 ```
 
+## Returning `this`
+
+A method that returns `this` gives its receiver back, so calls can be chained:
+
+```djinn
+struct Builder {
+    mut i32 total;
+
+    public mut this add(i32 value) {
+        this.total = this.total + value;
+    }
+}
+
+Builder builder = {};
+builder.add(1).add(2);
+```
+
+The body ends with a `return this;` that is not written (the editor shows it). An early exit says `return this;`, and
+any other `return` is error `E2017`. Static and async methods, free functions, interfaces and an `impl` of several types
+cannot return `this`.
+
 ## Entry Point
 
 Every program needs a `main` function. It can return `i32` or `void`:

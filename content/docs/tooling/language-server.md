@@ -36,13 +36,20 @@ The compiler also points at code that has a shorter form. These are hints: the b
 | `E6028` | a zero cast to a pointer, `(ptr)0`, where `null` says it | yes |
 | `E6029` | a variable declared only to be returned by the next statement | yes, unless a comment would be lost |
 | `E6030` | three or more elements of an array written one by one right after it is declared: use `[a, b, c]` | no |
-| `E6031` | a `"..."` literal with a line break inside its quotes: write `\n` | yes |
 | `E6032` | three or more fields of a new or zeroed struct assigned one by one: use `{ .field = value }` | yes, see below |
+| `E6038` | a mask of `&`, `\|`, `^` or `~` written in decimal: hexadecimal or binary shows its bits | yes |
+| `E6039` | `9223372036854775807` and the like: `i64.MAX_VALUE` says what it is | yes |
 | `E6037` | three or more integer constants of a struct numbered `0, 1, 2...`, which an `enum` declares | yes, see below |
 
 The fix of `E6037` writes the `enum`, moves the methods into an `impl` and gives the enum type to the parameters they
 compare with the constants. Other places that use the constants as integers then need a cast, and the compiler reports
 them. A last `COUNT` constant is removed: `values().length` says it.
+
+## Inline hints
+
+The editor shows in faded text what the code does not write: the type of an `auto` variable, the names of the parameters
+of a call (left out when the argument already has that name) and the `return this;` of a method that returns `this`.
+They come from the type check, so they follow the code after it checks without errors.
 
 ## Missing imports
 

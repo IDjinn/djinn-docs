@@ -138,6 +138,9 @@ Used as a return type for functions that do not return a value.
 | `str` | String slice (borrowed) |
 | `string` | Owned, immutable string |
 
+A `"..."` literal is written on one line: a line break between the quotes is error `E1005`. Write `\n`, or use a `"""`
+literal, which keeps the text as it is over several lines.
+
 #### `str`
 
 A reference to a sequence of characters. Contains a pointer to the data and a length.
